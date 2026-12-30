@@ -10,14 +10,21 @@ import type { SourceInfo, Station, Vehicle } from "./types";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
-export function Screen({ children, top, clear }: { children: ReactNode; top?: boolean; clear?: boolean }) {
+/** The footer stays on screen while the rest scrolls. */
+export function Screen({ children, top, clear, footer }: { children: ReactNode; top?: boolean; clear?: boolean; footer?: ReactNode }) {
   const inset = useSafeAreaInsets();
-  return (
+  const body = (
     <ScrollView style={[s.screen, clear && { backgroundColor: "transparent" }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       contentContainerStyle={{ padding: gap, paddingTop: top ? inset.top + 16 : 16, paddingBottom: 32, gap, width: "100%", maxWidth: 640, alignSelf: "center" }}>
       {children}
     </ScrollView>
   );
+  return footer ? (
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      {body}
+      <View style={{ borderTopWidth: 1, borderTopColor: color.line, padding: gap, paddingTop: 12, paddingBottom: Math.max(inset.bottom, 12), gap: 8, width: "100%", maxWidth: 640, alignSelf: "center" }}>{footer}</View>
+    </View>
+  ) : body;
 }
 export const Title = ({ children }: { children: ReactNode }) => <Text accessibilityRole="header" style={s.title}>{children}</Text>;
 export const Heading = ({ children }: { children: ReactNode }) => <Text accessibilityRole="header" style={s.heading}>{children}</Text>;

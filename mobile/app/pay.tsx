@@ -42,7 +42,11 @@ export default function Pay() {
   if (!data) return <Screen>{loading ? <Loading label="Working out the price" /> : <Problem message={error ?? ""} onRetry={reload} />}</Screen>;
   const { net, st, c, q } = data;
   return (
-    <Screen>
+    <Screen footer={<>
+      {!!problem && <Problem message={problem} />}
+      {signIn && <Button kind="second" label="Sign in" onPress={() => router.push("/signin")} />}
+      <Button label={busy ? "Starting…" : net.test ? "Start test charge" : `Hold ${rupees(hold)} and start`} disabled={busy} onPress={start} />
+    </>}>
       {net.test && <TestLabel pretend={net.pretend} />}
       <Card>
         <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Badge name={net.name} /><View style={{ flex: 1 }}><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>{st.name}</Text><Body muted>{c.label}. {c.type}, {c.kw} kW</Body></View></View>
@@ -56,9 +60,6 @@ export default function Pay() {
         {LATER.map(([icon, name]) => <Method key={name} icon={icon} name={name} note="Not connected yet" />)}
       </View>
       <Body muted>{rupees(hold)} is held now. When charging ends you pay only for the energy delivered, and the rest is released.</Body>
-      {!!problem && <Problem message={problem} />}
-      {signIn && <Button kind="second" label="Sign in" onPress={() => router.push("/signin")} />}
-      <Button label={busy ? "Starting…" : net.test ? "Start test charge" : `Hold ${rupees(hold)} and start`} disabled={busy} onPress={start} />
     </Screen>
   );
 }
