@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFilters, batteryOnArrival, fits, status } from "../src/logic.ts";
+import { applyFilters, batteryOnArrival, fits, rupees, status } from "../src/logic.ts";
 import type { Connector, Station, Vehicle } from "../src/types.ts";
 
 const now = Date.parse("2026-12-30T10:00:00Z");
@@ -35,4 +35,7 @@ test("battery on arrival and filters", () => {
   const list = [st([con({ maxKw: 7 })]), st([con({ free: 1 })])];
   assert.equal(applyFilters(list, ["fast"], car).length, 1);
   assert.equal(applyFilters(list, ["free", "fits"], car).length, 1);
+});
+test("rupees use Indian grouping", () => {
+  assert.deepEqual([0, 5, 22_420, 100_000, 12_345_678, 1_234_567_890].map(rupees), ["₹0.00", "₹0.05", "₹224.20", "₹1,000.00", "₹1,23,456.78", "₹1,23,45,678.90"]);
 });

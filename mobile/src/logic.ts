@@ -1,4 +1,13 @@
-import type { Station, Vehicle } from "./types.ts";
+import type { Session, Station, Vehicle } from "./types.ts";
+
+/** Server amounts are whole paise. */
+export const rupees = (paise: number) => {
+  const [r, p] = (Math.abs(paise) / 100).toFixed(2).split(".") as [string, string];
+  const head = r.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ",");
+  return `${paise < 0 ? "-" : ""}₹${head ? `${head},` : ""}${r.slice(-3)}.${p}`;
+};
+export const kwh = (wh: number) => (wh / 1000).toFixed(2);
+export const isOver = (s: Session) => s.state === "finished" || s.state === "failed";
 
 export const OLD_AFTER_MIN = 120;
 /** Keep this much battery in hand when judging whether a charger can be reached. */

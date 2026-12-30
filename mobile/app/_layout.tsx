@@ -11,6 +11,8 @@ export default function Layout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="results" options={{ title: "Chargers" }} />
         <Stack.Screen name="station/[source]/[id]" options={{ title: "Station" }} />
+        <Stack.Screen name="charge/[network]/[station]" options={{ title: "Start a charge" }} />
+        <Stack.Screen name="session/[id]" options={{ title: "Your charge" }} />
         <Stack.Screen name="vehicle" options={{ title: "Add a vehicle" }} />
       </Stack>
     </StoreProvider>
