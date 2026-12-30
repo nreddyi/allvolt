@@ -1,30 +1,27 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { View } from "react-native";
 import { api } from "../../src/api";
 import { useStore } from "../../src/store";
 import type { Me } from "../../src/types";
-import { Body, Button, Card, Heading, Problem, Screen, Title } from "../../src/ui";
+import { Body, Button, Card, Heading, MenuRow, Problem, Screen, Title } from "../../src/ui";
+import { useNotices } from "../../src/useNotices";
 
 export default function Profile() {
-  const router = useRouter(), { vehicles, mainVehicle, setMainVehicle, removeVehicle } = useStore();
+  const router = useRouter(), { vehicle, favourites } = useStore(), { unread } = useNotices();
   return (
     <Screen top>
       <Title>Profile</Title>
       <Account />
-      <Button kind="second" icon="stats-chart-outline" label="Activity" onPress={() => router.push("/activity")} />
-      <Button kind="second" icon="help-circle-outline" label="Help" onPress={() => router.push("/help")} />
-      <Heading>EV garage</Heading>
-      {!vehicles.length && <Body muted>No vehicles yet. Add one to see which chargers fit it.</Body>}
-      {vehicles.map((v) => (
-        <Card key={v.id}>
-          <Heading>{v.name}</Heading>
-          <Body muted>{v.connectors.join(", ")}. About {v.rangeKm} km on a full battery.</Body>
-          {v.id === mainVehicle ? <Body>Your main vehicle</Body> : <Button kind="second" label="Make main vehicle" onPress={() => setMainVehicle(v.id)} />}
-          <Button kind="danger" label="Remove" onPress={() => removeVehicle(v.id)} />
-        </Card>
-      ))}
-      <Button label="Add a vehicle" onPress={() => router.push("/vehicle")} />
-      <Body muted>Vehicles and saved stations stay on this device.</Body>
+      <View>
+        <MenuRow icon="car-sport-outline" label="EV garage" note={vehicle?.name} onPress={() => router.push("/garage")} />
+        <MenuRow icon="heart-outline" label="Saved stations" note={favourites.length ? String(favourites.length) : undefined} onPress={() => router.push("/saved")} />
+        <MenuRow icon="swap-vertical-outline" label="Chargers on the way" onPress={() => router.push("/")} />
+        <MenuRow icon="list-outline" label="Charging history" onPress={() => router.push("/activity")} />
+        <MenuRow icon="notifications-outline" label="Notifications" note={unread ? "New" : undefined} onPress={() => router.push("/notifications")} />
+        <MenuRow icon="help-circle-outline" label="Help and support" onPress={() => router.push("/help")} />
+      </View>
+      <Body muted>Your cars and saved stations stay on this device.</Body>
     </Screen>
   );
 }

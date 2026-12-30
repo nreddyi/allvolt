@@ -121,7 +121,7 @@ export class GoogleSource implements StationSource {
       if (isOpen(p) && (!old || (s.detourKm ?? Infinity) < (old.detourKm ?? Infinity))) byId.set(s.id, s);
     }
     const stations = [...byId.values()].sort((x, y) => (x.kmFromStart ?? Infinity) - (y.kmFromStart ?? Infinity));
-    return { distanceKm: round(distanceKm), driveMinutes: Math.round(parseInt(route.duration ?? "0", 10) / 60), stations };
+    return { distanceKm: round(distanceKm), driveMinutes: Math.round(parseInt(route.duration ?? "0", 10) / 60), stations, ends: null };
   }
 
   private search(body: object, fields: string): Promise<SearchReply> {
@@ -173,6 +173,9 @@ function toStation(p: GooglePlace): Station {
   return {
     source: "google",
     id: p.id,
+    operator: null,
+    position: null,
+    kmAway: null,
     name: p.displayName?.text ?? "Unnamed station",
     address: p.formattedAddress ?? "",
     mapsUrl: p.googleMapsUri ?? null,

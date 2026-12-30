@@ -17,7 +17,7 @@ export class Support {
     this.db.prepare("INSERT INTO tickets (id, owner_id, session_id, message, status, created_at) VALUES (?,?,?,?,'open',?)").run(randomUUID(), ownerId, session, text, this.now());
   }
   list(ownerId: string) {
-    return (this.db.prepare("SELECT t.id, t.message, t.reply, t.status, t.created_at AS createdAt, s.station_name AS station FROM tickets t LEFT JOIN sessions s ON s.id = t.session_id WHERE t.owner_id = ? ORDER BY t.created_at DESC LIMIT 50").all(ownerId) as any[])
-      .map((t) => ({ ...t, createdAt: new Date(t.createdAt).toISOString() }));
+    return (this.db.prepare("SELECT t.id, t.message, t.reply, t.status, t.created_at AS createdAt, t.closed_at AS closedAt, s.station_name AS station FROM tickets t LEFT JOIN sessions s ON s.id = t.session_id WHERE t.owner_id = ? ORDER BY t.created_at DESC LIMIT 50").all(ownerId) as any[])
+      .map((t) => ({ ...t, createdAt: new Date(t.createdAt).toISOString(), closedAt: t.closedAt && new Date(t.closedAt).toISOString() }));
   }
 }

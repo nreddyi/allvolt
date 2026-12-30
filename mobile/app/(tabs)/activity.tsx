@@ -1,0 +1,52 @@
+import { useRouter } from "expo-router";
+import { useCallback } from "react";
+import { Pressable, View } from "react-native";
+import { api } from "../../src/api";
+import { Badge } from "../../src/art";
+import { co2Kg, kwh, rupees, totals } from "../../src/logic";
+import { Text } from "../../src/Text";
+import { color } from "../../src/theme";
+import { Bar, Body, Button, Card, Facts, Heading, Loading, Problem, Row, Screen, Title } from "../../src/ui";
+import { usePoll } from "../../src/usePoll";
+
+export default function Activity() {
+  const router = useRouter(), { data, error, again } = usePoll(useCallback(() => api.sessions(), []), undefined, 15_000);
+  const t = totals(data?.past ?? []), maxM = Math.max(1, ...t.months.map((m) => m.paise)), maxN = Math.max(1, ...t.networks.map((n) => n.wh));
+  return (
+    <Screen top>
+      <Title>Activity</Title>
+      {!data && !error && <Loading label="Adding up your charges" />}
+      {!!error && <Problem message={error} onRetry={again} />}
+      {data && !data.past.length && <><Body muted>Your charges, spending and receipts appear here after your first charge.</Body><Button label="Start a charge" onPress={() => router.push("/charging")} /></>}
+      {t.charges > 0 && (
+        <>
+          <Facts items={[[kwh(t.wh), "kWh in total"], [rupees(t.paise), "spent"], [String(t.charges), t.charges === 1 ? "charge" : "charges"]]} />
+          {data!.past.some((s) => s.test && s.state === "finished") && <Body muted>Includes test charges, where no money was taken.</Body>}
+          {data!.past.length >= 50 && <Body muted>Counts your latest 50 charges.</Body>}
+          <Card>
+            <Heading>Spending by month</Heading>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-end" }}>
+              {t.months.map((m, i) => (
+                <View key={m.key} accessible accessibilityLabel={`${m.key}: ${rupees(m.paise)}`} style={{ flex: 1, maxWidth: 80, alignItems: "center", gap: 5 }}>
+                  <Text style={{ fontSize: 13, color: color.ink }}>₹{Math.round(m.paise / 100).toLocaleString("en-IN")}</Text>
+                  <View style={{ width: "100%", height: Math.max(4, (m.paise / maxM) * 92), borderRadius: 7, backgroundColor: i === t.months.length - 1 ? color.green : color.ink }} />
+                  <Text style={{ fontSize: 14, color: color.muted }}>{new Date(`${m.key}-15T12:00`).toLocaleDateString("en-IN", { month: "short" })}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+          <Card><Heading>Energy by network</Heading>{t.networks.map((n) => <View key={n.name} style={{ gap: 5 }}><Row a={n.name} b={`${kwh(n.wh)} kWh`} /><Bar part={n.wh / maxN} /></View>)}</Card>
+          <Card><Heading>About {co2Kg(t.wh)} kg CO₂ avoided</Heading><Body muted>Estimate against a petrol car: 6.5 km per kWh, 150 g/km for petrol and 0.71 kg per kWh for grid power.</Body></Card>
+        </>
+      )}
+      {!!data?.past.length && <Heading>Past charges</Heading>}
+      {data?.past.map((x) => (
+        <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/session/[id]", params: { id: x.id } })} style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line }}>
+          <Badge name={x.networkName} />
+          <View style={{ flex: 1 }}><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>{x.stationName}</Text><Body muted>{new Date(x.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}{x.state === "finished" ? `, ${kwh(x.wh)} kWh` : ""}{x.test ? ", test" : ""}</Body></View>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: color.ink }}>{x.state === "failed" ? "Not started" : rupees(x.totalPaise)}</Text>
+        </Pressable>
+      ))}
+    </Screen>
+  );
+}

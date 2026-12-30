@@ -69,8 +69,10 @@ Without a Google key the app searches a saved list of about 1,900 real stations,
 |---|---|
 | Chargers between two places, near a place or near you | Going live with a real network |
 | Free and busy counts, where Google has them | Sign-in and accounts |
-| Station details, saved stations and directions | Map view |
-| Vehicles, with fit and battery on arrival | Tax invoices |
+| Station details, saved stations and directions | Google and Apple sign-in |
+| Vehicles, with fit, battery on arrival and suggested stops | Tax invoices |
+| Map of stations (a drawing, not streets) | Street map |
+| Time left on busy chargers, where a network shares it, and an alert while the app is open | Scanning a charger's QR code |
 | Start, watch, stop and bill a charge on a **test network** | Payment by UPI or card |
 | Phone sign-in, activity totals and help requests | SMS for sign-in codes (codes appear in the server window) |
 | Operator portal: connect a network over OCPI 2.2.1 | Push notifications |

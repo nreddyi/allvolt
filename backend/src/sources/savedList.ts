@@ -7,6 +7,8 @@ interface City { name: string; lat: number; lng: number; state: string }
 
 const NEAR_KM = 50;
 const ROUTE_KM = 25;
+/** Roads are longer than a straight line. Better to guess a little high, because people plan their battery with this. */
+const ROAD = 1.2;
 const norm = (s: string) => s.trim().toLowerCase();
 
 /**
@@ -17,7 +19,7 @@ export class SavedListSource implements StationSource {
   id = "saved";
   attribution = "Open Charge Map contributors, CC BY 4.0";
   live = false;
-  notice = "Saved list, not live. Some stations are missing or out of date, and distances are straight-line estimates.";
+  notice = "Saved list, not live. Some stations are missing or out of date, and distances are rough estimates.";
   private rows: Row[];
   private cities: City[];
 
@@ -32,7 +34,10 @@ export class SavedListSource implements StationSource {
         source: this.id,
         id: String(id),
         name,
-        address: [operator, address, town, state].filter((x, i, all) => x && all.indexOf(x) === i).join(", "),
+        operator: operator || null,
+        position: { lat, lng },
+        kmAway: null,
+        address: [address, town, state].filter((x, i, all) => x && all.indexOf(x) === i).join(", "),
         mapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
         reportedPrice: price || null,
         lastChecked: checked || null,
@@ -55,7 +60,7 @@ export class SavedListSource implements StationSource {
       .filter((x) => x.d <= NEAR_KM)
       .sort((a, b) => a.d - b.d)
       .slice(0, 40)
-      .map((x) => x.r.station);
+      .map((x) => ({ ...x.r.station, kmAway: Math.round(x.d * ROAD * 10) / 10 }));
   }
 
   async between(from: string, to: string): Promise<RouteResult> {
@@ -67,10 +72,10 @@ export class SavedListSource implements StationSource {
     const stations = this.rows.flatMap(({ station, at }) => {
       const share = Math.max(0, Math.min(1, ((at[1] - a[1]) * shrink * dx + (at[0] - a[0]) * dy) / (dx * dx + dy * dy)));
       const off = km(at, [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]);
-      return off <= ROUTE_KM ? [{ ...station, kmFromStart: Math.round(share * length) }] : [];
+      return off <= ROUTE_KM ? [{ ...station, kmFromStart: Math.round(share * length * ROAD) }] : [];
     });
     stations.sort((x, y) => x.kmFromStart - y.kmFromStart);
-    return { distanceKm: Math.round(length), driveMinutes: null, stations };
+    return { distanceKm: Math.round(length * ROAD), driveMinutes: null, stations, ends: [{ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] }] };
   }
 
   async byId(id: string): Promise<Station | null> {

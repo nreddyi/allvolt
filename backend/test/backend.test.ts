@@ -125,7 +125,7 @@ test("saved list: real places, honest about live status, no Google requests", as
   assert.equal(near.length, 40);
   assert.ok(near.every((s) => !s.hasLiveStatus && s.connectors.every((c) => c.free === null)));
   const trip = await saved.between("Hyderabad", "Bengaluru");
-  assert.ok(trip.stations.length > 50 && trip.distanceKm > 480 && trip.distanceKm < 520);
+  assert.ok(trip.stations.length > 50 && trip.distanceKm > 570 && trip.distanceKm < 630);
   const kms = trip.stations.map((s) => s.kmFromStart!);
   assert.deepEqual(kms, [...kms].sort((a, b) => a - b));
   assert.equal((await saved.byId(near[0]!.id))?.name, near[0]!.name);

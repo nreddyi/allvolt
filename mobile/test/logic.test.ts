@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFilters, batteryOnArrival, fits, rupees, status, totals } from "../src/logic.ts";
+import { applyFilters, batteryOnArrival, chargeMinutes, fits, paiseFor, planStops, rupees, status, totals } from "../src/logic.ts";
 import type { Connector, Session, Station, Vehicle } from "../src/types.ts";
 
 const now = Date.parse("2026-12-30T10:00:00Z");
 const con = (x: Partial<Connector> = {}): Connector => ({ type: "CCS2", maxKw: 60, total: 4, free: null, outOfService: null, updatedAt: null, ...x });
 const st = (connectors: Connector[], x: Partial<Station> = {}): Station => ({
-  source: "google", id: "1", name: "A", address: "", mapsUrl: null, reportedPrice: null, lastChecked: null, temporarilyClosed: false,
+  source: "google", id: "1", name: "A", operator: null, position: null, kmAway: null, address: "", mapsUrl: null, reportedPrice: null, lastChecked: null, temporarilyClosed: false,
   connectors, hasLiveStatus: false, kmFromStart: null, detourKm: null, credits: [], ...x,
 });
-const car: Vehicle = { id: "v", name: "Car", rangeKm: 300, connectors: ["CCS2"] };
+const car: Vehicle = { id: "v", name: "Car", rangeKm: 300, connectors: ["CCS2"], batteryKwh: 45, dcKw: 60, acKw: 7.2 };
 
 test("status never claims a charger is free without a count", () => {
   assert.equal(status(st([con()]), now).text, "Live status not shared");
@@ -45,4 +45,20 @@ test("totals count finished charges only", () => {
   assert.deepEqual([t.charges, t.wh, t.paise], [2, 6000, 11_000]);
   assert.deepEqual(t.months.map((m) => [m.key, m.paise]), [["2026-11", 9000], ["2026-12", 2000]]);
   assert.deepEqual(t.networks[0], { name: "B", wh: 5000 });
+});
+test("trip plan: fewest stops, keeps the reserve, says when it cannot be done", () => {
+  const at = (km: number, x: Partial<Connector> = {}) => st([con(x)], { id: String(km), kmFromStart: km });
+  const p = planStops([at(50), at(130), at(180), at(250, { maxKw: 7 }), at(320)], 420, car, 62);
+  assert.deepEqual(p.stops.map((s) => [s.km, s.arrive, s.leave]), [[130, 19, 80], [320, 17, 80]]);
+  assert.equal(p.arrive, 47);
+  assert.deepEqual(planStops([], 100, car, 80), { stops: [], arrive: 47 });
+  assert.equal(planStops([at(300)], 420, car, 62).arrive, null);
+  assert.equal(planStops([st([con({ type: "CHAdeMO" })], { kmFromStart: 100 })], 420, car, 62).arrive, null);
+});
+test("charging time and the amount to hold", () => {
+  assert.equal(chargeMinutes(car, 60, false, 20, 80), 27);
+  assert.equal(chargeMinutes(car, 240, false, 20, 80), 27);
+  assert.ok(chargeMinutes(car, 60, false, 80, 100)! > 15);
+  assert.equal(chargeMinutes({ ...car, dcKw: null }, 60, false, 20, 80), null);
+  assert.equal(paiseFor(20_700, 1900), 46_410);
 });

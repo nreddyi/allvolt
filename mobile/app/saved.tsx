@@ -1,16 +1,15 @@
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { View } from "react-native";
-import { api } from "../../src/api";
-import { type Favourite, useStore } from "../../src/store";
-import { Body, Button, Credit, Loading, Problem, Screen, StationRow, Title } from "../../src/ui";
-import { useLoad } from "../../src/useLoad";
+import { api } from "../src/api";
+import { type Favourite, useStore } from "../src/store";
+import { Body, Button, Credit, Loading, Problem, Screen, StationRow } from "../src/ui";
+import { useLoad } from "../src/useLoad";
 
 export default function Saved() {
   const { favourites, ready } = useStore(), router = useRouter();
   return (
-    <Screen top>
-      <Title>Saved stations</Title>
+    <Screen>
       {!ready ? <Loading label="Loading" /> : favourites.length ? favourites.map((f) => <Item key={`${f.source}/${f.id}`} f={f} />) : (
         <><Body muted>Tap the heart on a station to keep it here.</Body><Button label="Find a charger" onPress={() => router.push("/explore")} /></>
       )}

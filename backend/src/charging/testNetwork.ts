@@ -11,10 +11,13 @@ const c = (id: string, label: string, type: string, kw: number, paisePerKwh: num
 
 const STATIONS: { id: string; name: string; address: string; connectors: TestConnector[] }[] = [
   { id: "T1", name: "Test Station One", address: "Not a real place", connectors: [
-    c("1", "Fast charger", "CCS2", 60, 1900), c("2", "Slow charger", "Type 2", 7.4, 1200), c("3", "Charger in use", "CCS2", 60, 1900, "in use")] },
+    c("1", "Fast charger", "CCS2", 60, 1900), c("2", "Slow charger", "Type 2", 7.4, 1200), c("3", "Popular charger", "CCS2", 60, 1900, "in use")] },
   { id: "T2", name: "Test Station Two", address: "Not a real place. For showing problems.", connectors: [
     c("1", "Ultra-fast charger", "CCS2", 120, 2300), c("2", "Charger that refuses", "CCS2", 60, 1900, "refuses"), c("3", "Charger that does not reply", "CCS2", 60, 1900, "silent")] },
 ];
+
+/** A pretend visitor charges for three minutes in every four, from 52% to 80%. */
+const VISIT = 180_000, ROUND = 240_000;
 
 /** A pretend network. It behaves like a real one, including its failures, but no electricity is involved. */
 export class TestNetwork implements ChargingNetwork {
@@ -27,7 +30,7 @@ export class TestNetwork implements ChargingNetwork {
   constructor(private db: DatabaseSync, private speed = 60, private now = Date.now) {}
 
   async stations(): Promise<ChargeStation[]> {
-    return STATIONS.map((s) => ({ ...s, connectors: s.connectors.map(({ does, ...x }) => ({ ...x, status: this.status(s.id, x.id, does) })) }));
+    return STATIONS.map((s) => ({ ...s, connectors: s.connectors.map(({ does, ...x }) => ({ ...x, ...this.state(s.id, x, does) })) }));
   }
 
   async station(id: string): Promise<ChargeStation | null> {
@@ -40,7 +43,7 @@ export class TestNetwork implements ChargingNetwork {
     if (!found) return { accepted: false, reason: "This charger does not exist." };
     if (found.does === "silent") return new Promise(() => {});
     if (found.does === "refuses") return { accepted: false, reason: "The charger refused to start. Check that the plug is fully in, or try another one." };
-    if (this.status(stationId, connectorId, found.does) !== "free") return { accepted: false, reason: "Someone else is using this charger." };
+    if (this.state(stationId, found, found.does).status !== "free") return { accepted: false, reason: "Someone else is using this charger." };
     this.db.prepare("INSERT INTO test_charges (ref, station_id, connector_id, started_at) VALUES (?,?,?,?)").run(ref, stationId, connectorId, this.now());
     return { accepted: true, confirmed: true };
   }
@@ -67,9 +70,16 @@ export class TestNetwork implements ChargingNetwork {
     };
   }
 
-  private status(stationId: string, connectorId: string, does: Behaviour): ChargeConnector["status"] {
-    if (does === "in use") return "busy";
-    return this.db.prepare("SELECT 1 FROM test_charges WHERE station_id = ? AND connector_id = ? AND stopped_at IS NULL").get(stationId, connectorId) ? "busy" : "free";
+  private state(stationId: string, k: { id: string; type: string; kw: number }, does: Behaviour): Pick<ChargeConnector, "status" | "inUse"> {
+    const own = this.db.prepare("SELECT started_at FROM test_charges WHERE station_id = ? AND connector_id = ? AND stopped_at IS NULL").get(stationId, k.id) as { started_at: number } | undefined;
+    if (own) {
+      const wh = (k.kw * (this.now() - own.started_at) * this.speed) / 3600, battery = Math.min(100, Math.floor(START_BATTERY + (wh / CAR_WH) * 100));
+      const left = (CAR_WH * (100 - START_BATTERY)) / 100 - wh;
+      return { status: "busy", inUse: k.type === "Type 2" ? { battery: null, minutesLeft: null } : { battery, minutesLeft: Math.max(1, Math.ceil((left / (k.kw * 1000)) * 60)) } };
+    }
+    const at = this.now() % ROUND;
+    if (does !== "in use" || at >= VISIT) return { status: "free" };
+    return { status: "busy", inUse: { battery: Math.floor(52 + (28 * at) / VISIT), minutesLeft: Math.ceil((VISIT - at) / 60_000) } };
   }
 
   private row(ref: string) {

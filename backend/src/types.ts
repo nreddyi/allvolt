@@ -13,8 +13,11 @@ export interface Station {
   source: string;
   id: string;
   name: string;
+  operator: string | null;
   address: string;
   mapsUrl: string | null;
+  /** Only from sources that allow their stations on our own map. Google does not. */
+  position: Position | null;
   /** Price as people reported it. Not a tariff to charge money against. */
   reportedPrice: string | null;
   /** When somebody last checked that this station exists (YYYY-MM-DD). */
@@ -23,6 +26,8 @@ export interface Station {
   connectors: Connector[];
   /** True only when the source gave a free count for at least one connector. */
   hasLiveStatus: boolean;
+  /** Set only for searches near a place. */
+  kmAway: number | null;
   /** Set only for route searches. */
   kmFromStart: number | null;
   detourKm: number | null;
@@ -37,6 +42,8 @@ export interface RouteResult {
   /** null when the source cannot work out a driving time. */
   driveMinutes: number | null;
   stations: Station[];
+  /** Start and end, for drawing. null when the source may not be drawn on our map. */
+  ends: [Position, Position] | null;
 }
 
 /**

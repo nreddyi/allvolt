@@ -1,23 +1,33 @@
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { StoreProvider } from "../src/store";
+import { View } from "react-native";
+import { FreeWatcher } from "../src/FreeWatcher";
+import { StoreProvider, useStore } from "../src/store";
+import { font, Lexend_400Regular, Lexend_600SemiBold, Lexend_700Bold } from "../src/Text";
 import { color } from "../src/theme";
+import { Splash, Welcome } from "../src/Welcome";
+
+const SCREENS: [string, string][] = [
+  ["trip", "Chargers on the way"], ["station/[source]/[id]", "Station"], ["charge/[network]/[station]", "Choose a charger"], ["pay", "Payment"], ["session/[id]", "Your charge"],
+  ["garage", "EV garage"], ["vehicle", "Add a vehicle"], ["saved", "Saved stations"], ["notifications", "Notifications"], ["signin", "Sign in"], ["help", "Help and support"],
+];
 
 export default function Layout() {
+  // If a font cannot load, the app still opens with the phone's own font.
+  const [fonts, failed] = useFonts({ Lexend_400Regular, Lexend_600SemiBold, Lexend_700Bold });
+  return <StoreProvider><StatusBar style="dark" /><App fonts={fonts || failed !== null} /></StoreProvider>;
+}
+function App({ fonts }: { fonts: boolean }) {
+  const { ready, welcomed, welcome } = useStore();
+  const open = fonts && ready && welcomed;
   return (
-    <StoreProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerTintColor: color.ink, headerStyle: { backgroundColor: color.bg }, headerShadowVisible: false, contentStyle: { backgroundColor: color.bg }, headerBackTitle: "Back" }}>
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerTintColor: color.ink, headerTitleStyle: { fontFamily: font(600), fontSize: 19 }, headerStyle: { backgroundColor: color.bg }, headerShadowVisible: false, contentStyle: { backgroundColor: color.bg }, headerBackTitle: "Back" }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="results" options={{ title: "Chargers" }} />
-        <Stack.Screen name="station/[source]/[id]" options={{ title: "Station" }} />
-        <Stack.Screen name="charge/[network]/[station]" options={{ title: "Start a charge" }} />
-        <Stack.Screen name="session/[id]" options={{ title: "Your charge" }} />
-        <Stack.Screen name="signin" options={{ title: "Sign in" }} />
-        <Stack.Screen name="activity" options={{ title: "Activity" }} />
-        <Stack.Screen name="help" options={{ title: "Help" }} />
-        <Stack.Screen name="vehicle" options={{ title: "Add a vehicle" }} />
+        {SCREENS.map(([name, title]) => <Stack.Screen key={name} name={name} options={{ title }} />)}
       </Stack>
-    </StoreProvider>
+      {open ? <FreeWatcher /> : <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}>{fonts && ready ? <Welcome onDone={welcome} /> : <Splash />}</View>}
+    </View>
   );
 }

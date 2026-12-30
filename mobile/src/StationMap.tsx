@@ -1,0 +1,92 @@
+import { useMemo, useRef, useState } from "react";
+import { PanResponder, Pressable, View } from "react-native";
+import Svg, { Circle, Line } from "react-native-svg";
+import { Badge } from "./art";
+import cities from "./cities.json";
+import { topKw } from "./logic";
+import { Text } from "./Text";
+import { color } from "./theme";
+import type { Position, Station } from "./types";
+import { IconButton } from "./ui";
+
+interface Camera { lat: number; lng: number; /** Pixels per degree. */ zoom: number }
+const PIN = 34;
+
+/** Shows where stations are, compared with each other and with cities. It is a drawing, not a street map. */
+export function StationMap({ stations, ends, me, stops = [], height, onPress }: {
+  stations: Station[]; ends?: [Position, Position] | null; me?: Position | null; stops?: Station[]; height: number; onPress(s: Station): void;
+}) {
+  const [width, setWidth] = useState(0), [moved, setMoved] = useState<Camera | null>(null);
+  const placed = useMemo(() => stations.flatMap((s) => (s.position ? [{ s, p: s.position }] : [])), [stations]);
+  const fit = useMemo<Camera>(() => {
+    const all = [...placed.map((x) => x.p), ...(ends ?? []), ...(me ? [me] : [])];
+    if (!all.length || !width) return { lat: 20, lng: 78, zoom: 12 };
+    const la = all.map((p) => p.lat), ln = all.map((p) => p.lng), a = Math.min(...la), b = Math.max(...la), c = Math.min(...ln), d = Math.max(...ln);
+    const lat = (a + b) / 2, k = Math.cos((lat * Math.PI) / 180);
+    return { lat, lng: (c + d) / 2, zoom: Math.min((width - 90) / Math.max((d - c) * k, 0.03), (height - 110) / Math.max(b - a, 0.03)) };
+  }, [placed, ends, me, width, height]);
+  const cam = moved ?? fit, k = Math.cos((cam.lat * Math.PI) / 180), live = useRef(cam);
+  live.current = cam;
+  const xy = (p: Position) => ({ x: width / 2 + (p.lng - cam.lng) * k * cam.zoom, y: height / 2 - (p.lat - cam.lat) * cam.zoom });
+  const inside = (p: { x: number; y: number }, m = 20) => p.x > -m && p.x < width + m && p.y > -m && p.y < height + m;
+
+  const from = useRef(cam);
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) + Math.abs(g.dy) > 8,
+    onPanResponderGrant: () => { from.current = live.current; },
+    onPanResponderMove: (_e, g) => { const c = from.current; setMoved({ ...c, lat: c.lat + g.dy / c.zoom, lng: c.lng - g.dx / (c.zoom * Math.cos((c.lat * Math.PI) / 180)) }); },
+    onPanResponderTerminationRequest: () => false,
+  })).current;
+  const zoom = (f: number) => setMoved({ ...cam, zoom: Math.max(8, Math.min(20_000, cam.zoom * f)) });
+
+  // Pins that would cover each other are joined into one with a number.
+  const groups: { x: number; y: number; list: Station[] }[] = [];
+  const stopIds = new Set(stops.map((s) => s.id));
+  for (const { s, p } of [...placed].sort((a, b) => Number(stopIds.has(b.s.id)) - Number(stopIds.has(a.s.id)))) {
+    const at = xy(p);
+    if (!inside(at)) continue;
+    const near = groups.find((g) => Math.abs(g.x - at.x) < PIN && Math.abs(g.y - at.y) < PIN);
+    if (near) near.list.push(s); else groups.push({ ...at, list: [s] });
+  }
+  const names: { x: number; y: number; n: string }[] = [];
+  for (const c of cities) {
+    const at = xy(c);
+    if (inside(at, 0) && !names.some((n) => Math.abs(n.x - at.x) < 84 && Math.abs(n.y - at.y) < 24)) names.push({ ...at, n: c.name });
+  }
+  const line = ends?.map(xy);
+
+  return (
+    <View style={{ height, borderRadius: 14, overflow: "hidden", backgroundColor: "#E4ECDF" }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}>
+      {width > 0 && (
+        <>
+          <Svg width={width} height={height} style={{ position: "absolute" }}>
+            {line && <Line x1={line[0]!.x} y1={line[0]!.y} x2={line[1]!.x} y2={line[1]!.y} stroke={color.muted} strokeWidth={4} strokeDasharray="2 9" strokeLinecap="round" />}
+            {names.map((n) => <Circle key={n.n} cx={n.x} cy={n.y} r={4} fill={color.muted} />)}
+            {line?.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={7} fill={color.ink} stroke="#fff" strokeWidth={2} />)}
+            {me && <Circle cx={xy(me).x} cy={xy(me).y} r={8} fill="#2D7DF6" stroke="#fff" strokeWidth={3} />}
+          </Svg>
+          {groups.map((g) => {
+            const s = g.list[0]!, many = g.list.length > 1, stop = stopIds.has(s.id), kw = topKw(s);
+            return (
+              <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={many ? `${g.list.length} stations here. Zoom in` : `${s.name}${kw ? `, ${kw} kilowatts` : ""}`}
+                onPress={() => (many && cam.zoom < 15_000 ? setMoved({ lat: cam.lat - (g.y - height / 2) / cam.zoom, lng: cam.lng + (g.x - width / 2) / (cam.zoom * k), zoom: cam.zoom * 2.5 }) : onPress(s))}
+                style={{ position: "absolute", left: g.x - 18, top: g.y - 18, minWidth: 36, height: 36, borderRadius: 18, paddingHorizontal: 3, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: stop ? color.green : "#fff", borderWidth: 2, borderColor: color.ink }}>
+                {many ? <Text style={{ fontSize: 14, fontWeight: "700", color: color.ink, paddingHorizontal: 5 }}>{g.list.length}</Text> : <Badge name={s.operator ?? s.name} size={26} />}
+              </Pressable>
+            );
+          })}
+          {names.map((n) => (
+            <View key={n.n} pointerEvents="none" style={{ position: "absolute", left: n.x - 70, top: n.y + 14, width: 140, alignItems: "center" }}>
+              <Text style={{ fontSize: 13, fontWeight: "600", color: color.ink, backgroundColor: "#ffffffe0", borderRadius: 6, paddingHorizontal: 6, overflow: "hidden" }}>{n.n}</Text>
+            </View>
+          ))}
+          <View style={{ position: "absolute", right: 10, bottom: 10, gap: 6 }}>
+            <IconButton icon="add" label="Zoom in" bg="#fff" onPress={() => zoom(1.6)} /><IconButton icon="remove" label="Zoom out" bg="#fff" onPress={() => zoom(0.62)} />
+            {moved && <IconButton icon="scan-outline" label="Show all" bg="#fff" onPress={() => setMoved(null)} />}
+          </View>
+          <Text pointerEvents="none" style={{ position: "absolute", left: 10, bottom: 8, fontSize: 13, color: color.muted, backgroundColor: "#ffffffd9", borderRadius: 6, paddingHorizontal: 6 }}>Not a street map</Text>
+        </>
+      )}
+    </View>
+  );
+}

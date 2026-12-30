@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./Text";
 import { color } from "./theme";
 
 /** Must be on every screen that shows a network in testing. pretend: ours, with no chargers behind it. */

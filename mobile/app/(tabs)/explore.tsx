@@ -1,18 +1,22 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { NearMe } from "../../src/NearMe";
-import { Button, Field, Screen, Title } from "../../src/ui";
+import { View } from "react-native";
+import { Nearby } from "../../src/Nearby";
+import { useStore } from "../../src/store";
+import { Button, Field, IconButton, Screen, Title } from "../../src/ui";
 
 export default function Explore() {
-  const router = useRouter(), [place, setPlace] = useState("");
-  const ok = place.trim().length > 1;
-  const go = () => ok && router.push({ pathname: "/results", params: { place: place.trim() } });
+  const router = useRouter(), { setLastPlace } = useStore(), [place, setPlace] = useState("");
+  const go = () => { if (place.trim().length > 1) { setLastPlace(place.trim()); setPlace(""); } };
   return (
     <Screen top>
-      <Title>Where do you want to charge?</Title>
-      <Field label="Area, city or address" value={place} onChangeText={setPlace} placeholder="Madhapur, Hyderabad" returnKeyType="search" onSubmitEditing={go} />
-      <Button label="Find chargers" onPress={go} disabled={!ok} />
-      <NearMe />
+      <Title>Explore</Title>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+        <View style={{ flex: 1 }}><Field label="Where do you want to charge?" value={place} onChangeText={setPlace} placeholder="City, area or address" returnKeyType="search" onSubmitEditing={go} /></View>
+        <View style={{ paddingBottom: 3 }}><IconButton icon="search" label="Search" onPress={go} /></View>
+      </View>
+      <Button kind="second" icon="swap-vertical" label="Between two places" onPress={() => router.push("/")} />
+      <Nearby />
     </Screen>
   );
 }

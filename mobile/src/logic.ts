@@ -56,11 +56,17 @@ export function batteryOnArrival(km: number | null, v: Vehicle | null, start: nu
   return v && km !== null ? Math.round(start - (km / v.rangeKm) * 100) : null;
 }
 
-export type Filter = "free" | "fast" | "fits";
+export type Filter = "free" | "fast" | "ultra" | "ac" | "dc" | "fits";
+export const FILTERS: [Filter, string][] = [["free", "Free now"], ["fast", "Fast, 50 kW+"], ["ultra", "Ultra fast, 120 kW+"], ["ac", "AC"], ["dc", "DC"], ["fits", "Fits my car"]];
+export const isAc = (type: string) => type === "Type 2" || type === "Type 1" || /socket|IEC 60309/i.test(type);
+const isDc = (type: string) => /CCS|CHAdeMO|GB\/T/.test(type);
 export function applyFilters(list: Station[], on: Filter[], v: Vehicle | null): Station[] {
   return list.filter((s) =>
     (!on.includes("free") || s.connectors.some((c) => (c.free ?? 0) > 0)) &&
     (!on.includes("fast") || (topKw(s) ?? 0) >= 50) &&
+    (!on.includes("ultra") || (topKw(s) ?? 0) >= 120) &&
+    (!on.includes("ac") || s.connectors.some((c) => isAc(c.type))) &&
+    (!on.includes("dc") || s.connectors.some((c) => isDc(c.type))) &&
     (!on.includes("fits") || fits(s, v) === true));
 }
 
@@ -80,3 +86,38 @@ export function totals(list: Session[]): Totals {
     networks: [...nets].map(([name, wh]) => ({ name, wh })).sort((a, b) => b.wh - a.wh),
   };
 }
+
+/** Minutes to charge from one level to another. Charging slows down above 80%. null when the car's details are not known. */
+export function chargeMinutes(v: Vehicle, kw: number, ac: boolean, from: number, to: number): number | null {
+  const car = ac ? v.acKw : v.dcKw;
+  if (!v.batteryKwh || !car || kw <= 0) return null;
+  let h = 0;
+  for (let p = from; p < to; p++) h += v.batteryKwh / 100 / (Math.min(kw, car) * (p < 80 ? 1 : Math.max(0.25, 1 - (p - 80) / 25)));
+  return Math.round(h * 60);
+}
+
+export interface Stop { station: Station; km: number; arrive: number; leave: number; minutes: number | null }
+export interface Plan { stops: Stop[]; arrive: number | null }
+/** Fewest stops: drive to the furthest charger that fits while keeping the reserve, then charge to 80%. arrive is null when it cannot be done. */
+export function planStops(list: Station[], distance: number, v: Vehicle, start: number): Plan {
+  const usable = list.filter((s) => s.kmFromStart !== null && !s.temporarilyClosed && fits(s, v) === true && s.connectors.some((c) => (c.maxKw ?? 0) >= 50 && v.connectors.includes(c.type)));
+  const use = (km: number) => (km / v.rangeKm) * 100, stops: Stop[] = [];
+  let at = 0, level = start;
+  while (stops.length < 15) {
+    if (level - use(distance - at) >= RESERVE) return { stops, arrive: Math.round(level - use(distance - at)) };
+    const next = usable.filter((s) => s.kmFromStart! > at + 1 && level - use(s.kmFromStart! - at) >= RESERVE).sort((a, b) => a.kmFromStart! - b.kmFromStart!).at(-1);
+    if (!next) break;
+    const arrive = Math.round(level - use(next.kmFromStart! - at)), leave = Math.max(80, arrive);
+    if (leave === arrive) break;
+    const kw = Math.max(...next.connectors.filter((c) => v.connectors.includes(c.type)).map((c) => c.maxKw ?? 0));
+    stops.push({ station: next, km: next.kmFromStart!, arrive, leave, minutes: chargeMinutes(v, kw, false, arrive, leave) });
+    at = next.kmFromStart!;
+    level = leave;
+  }
+  return { stops, arrive: null };
+}
+
+/** The amount that pays for this much energy, rounded up so the charge does not stop just short. */
+export const paiseFor = (wh: number, paisePerKwh: number, gstPercent = 18) => Math.ceil((wh * paisePerKwh * (100 + gstPercent)) / 100_000);
+/** Against a petrol car: 6.5 km per kWh, 150 g/km for petrol, 0.71 kg per kWh for grid power. */
+export const co2Kg = (wh: number) => Math.round((wh / 1000) * 0.265);

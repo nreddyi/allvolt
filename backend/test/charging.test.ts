@@ -195,3 +195,19 @@ test("web API: needs a device, checks input, runs a charge", async () => {
   const pre = await fetch(`${base}/sessions`, { method: "OPTIONS", headers: { Origin: "http://localhost:8081" } });
   assert.equal(pre.headers.get("access-control-allow-headers"), "Authorization, Content-Type");
 });
+
+test("a busy charger shows how full the car is and the time left, then becomes free", async () => {
+  const w = world(), me = w.device(), look = async (id: string) => (await w.net.station("T1"))!.connectors.find((c) => c.id === id)!;
+  assert.deepEqual((await look("3")).inUse, { battery: 52, minutesLeft: 3 });
+  w.clock.t += 120_000;
+  assert.deepEqual((await look("3")).inUse, { battery: 70, minutesLeft: 1 });
+  w.clock.t += 60_000;
+  assert.equal((await look("3")).status, "free");
+  await w.s.start(me, w.ask());
+  await settle();
+  w.clock.t += 600_000;
+  assert.deepEqual((await look("1")).inUse, { battery: 52, minutesLeft: 22 });
+  await w.s.start(w.device(), w.ask({ connectorId: "2" }));
+  await settle();
+  assert.deepEqual((await look("2")).inUse, { battery: null, minutesLeft: null });
+});

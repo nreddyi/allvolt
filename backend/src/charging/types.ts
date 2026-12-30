@@ -28,6 +28,8 @@ export interface ChargeConnector {
   type: string;
   kw: number;
   status: "free" | "busy" | "broken";
+  /** About the car using it now, where the network shares this. Never who it belongs to. */
+  inUse?: { battery: number | null; minutesLeft: number | null };
   /** Price per kWh in paise, before GST. */
   paisePerKwh: number;
 }
