@@ -10,4 +10,16 @@ export interface Station {
 export interface SourceInfo { source: string; live: boolean; attribution: string; notice: string | null; fetchedAt: string }
 export interface SearchResult extends SourceInfo { stations: Station[]; distanceKm?: number; driveMinutes?: number | null }
 
+export interface ChargeConnector { id: string; label: string; type: string; kw: number; status: "free" | "busy" | "broken"; paisePerKwh: number }
+export interface ChargeStation { id: string; name: string; address: string; connectors: ChargeConnector[] }
+export interface Network { id: string; name: string; test: boolean; stations: ChargeStation[] }
+export interface Quote { holdPaise: number; maxWh: number; minutes: number; gstPercent: number; energyPaise: number; gstPaise: number; totalPaise: number }
+export interface Session {
+  id: string; state: "pending" | "checking" | "charging" | "stopping" | "billing" | "finished" | "failed"; test: boolean;
+  network: string; networkName: string; stationId: string; stationName: string; connectorLabel: string; connectorType: string; kw: number;
+  paisePerKwh: number; gstPercent: number; holdPaise: number; wh: number; watts: number; battery: number | null;
+  energyPaise: number; gstPaise: number; totalPaise: number; billIsFinal: boolean; endReason: string | null; failure: string | null;
+  createdAt: string; startedAt: string | null; readingAt: string | null; endedAt: string | null;
+}
+
 export interface Vehicle { id: string; name: string; rangeKm: number; connectors: string[] }

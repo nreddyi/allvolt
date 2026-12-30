@@ -47,13 +47,15 @@ Without a Google key the app searches a saved list of about 1,900 real stations,
 
 | Works now | Not built yet |
 |---|---|
-| Chargers between two places, near a place or near you | Starting, stopping and paying for a charge |
+| Chargers between two places, near a place or near you | Real charging networks and real payments |
 | Free and busy counts, where Google has them | Sign-in and accounts |
 | Station details, saved stations and directions | Map view |
-| Vehicles, with fit and battery on arrival | Activity history and invoices |
-| | Admin dashboard and operator portal |
+| Vehicles, with fit and battery on arrival | Tax invoices |
+| Start, watch, stop and bill a charge on a **test network** | Admin dashboard and operator portal |
 
-Starting a charge needs an agreement with at least one charging network. The app says this openly and never shows invented charging data.
+Starting a real charge needs an agreement with at least one charging network. Until then the Charging tab uses a test network. Every screen that shows it is labelled, no electricity is delivered and no money is taken.
+
+**To show it to someone:** open Charging, choose Test Station One, pick the fast charger and start. One second of real time is one minute of charging. Test Station Two shows a charger that refuses and one that never replies.
 
 ## Checks
 

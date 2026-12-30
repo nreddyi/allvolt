@@ -57,9 +57,36 @@ To add a charging network later, write one new file in `src/sources/` that provi
 | `/api/stations/between?from=Hyderabad&to=Vijayawada` | Stations along the way |
 | `/api/stations/saved/149524` | One station |
 
+## Charging
+
+The server owns every charge, so closing the app or restarting the server does not lose one.
+
+| Rule | How it is kept |
+|---|---|
+| One charge per driver, and per charger | The database refuses a second one |
+| Tapping start twice does not start twice | Each attempt has its own id |
+| No bill when a charger does not start | The hold is released |
+| No answer from a charger | The server asks what happened before telling the driver |
+| Never more than the driver agreed | It stops at the limit, and the bill is capped |
+| Payment trouble at the end | Retried with the same fixed amount, and taken once |
+
+| Address | Does |
+|---|---|
+| `POST /api/devices` | Registers an app and returns its secret |
+| `GET /api/charging/networks` | Networks, stations and chargers |
+| `GET /api/charging/quote` | What an amount buys |
+| `POST /api/sessions` | Starts a charge |
+| `GET /api/sessions`, `GET /api/sessions/ID` | Your charges |
+| `POST /api/sessions/ID/stop` | Stops a charge |
+
+**To connect a real network:** write a class with the functions in `ChargingNetwork` (`src/charging/types.ts`) that talks to its OCPI address, and add it in `src/server.ts`. Real networks also need a real `Payments` class. The server refuses to mix test and real.
+
+`TEST_NETWORK=no` in `.env` turns the test network off. It is off by default when `NODE_ENV=production`.
+
+**Still needed before real charges:** sign-in (each installed app now counts as one person), PostgreSQL in place of the single database file, a real payment company, tariffs with time or parking fees, and staff tools for charges that go wrong.
+
 ## Before putting it online
 
 It only accepts visitors from your own computer, or your Wi-Fi with `ALLOW_PHONE=yes`. A public version needs sign-in, HTTPS and hosting.
-Charging and payment in the prototype are still simulated.
 
 The saved list in `data/stations.json` is © Open Charge Map contributors, CC BY 4.0, simplified.
