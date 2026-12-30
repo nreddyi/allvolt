@@ -50,6 +50,7 @@ export default function StationScreen() {
           )}
           <Card><Heading>Starting a charge here</Heading><Body muted>{x.operator ?? "This company"} does not let Allvolt start charges yet. Use the company's own app or the instructions on the charger.</Body></Card>
           {url && <Button icon="navigate" label={x.source === "google" ? "Open in Google Maps" : "Directions in Google Maps"} onPress={() => Linking.openURL(url)} />}
+          {x.position && <Button kind="second" icon="restaurant-outline" label="Food and rest stops nearby" onPress={() => Linking.openURL(`https://www.google.com/maps/search/restaurants/@${x.position!.lat},${x.position!.lng},15z`)} />}
           <Button kind="second" label="Check again" onPress={reload} />
           <Credit info={data} />
           {!!x.credits.length && <Body muted>Also from {x.credits.join(", ")}</Body>}

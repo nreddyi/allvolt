@@ -1,10 +1,10 @@
-import * as Location from "expo-location";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { StationBrowser } from "./StationBrowser";
 import { useStore } from "./store";
 import type { Position, SearchResult } from "./types";
 import { Body, Button, Loading, Problem } from "./ui";
+import { whereAmI } from "./whereAmI";
 
 /** Stations near the last place searched, or near the phone. Live searches cost money, so those wait for a tap. */
 export function Nearby({ compact }: { compact?: boolean }) {
@@ -23,10 +23,8 @@ export function Nearby({ compact }: { compact?: boolean }) {
   }, []);
   const byPlace = useCallback(() => load(async () => ({ r: await api.near(lastPlace), me: null })), [lastPlace, load]);
   const byPhone = () => load(async () => {
-    if (!(await Location.requestForegroundPermissionsAsync()).granted) return "Location is turned off for Allvolt. Allow it in your phone's settings, or search by place name.";
-    const at = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
-    if (!at) return "Your location could not be found. Search by place name instead.";
-    const p = { lat: at.coords.latitude, lng: at.coords.longitude };
+    const p = await whereAmI();
+    if (typeof p === "string") return p;
     return { r: await api.nearMe(p.lat, p.lng), me: p };
   });
   useEffect(() => {
@@ -42,7 +40,7 @@ export function Nearby({ compact }: { compact?: boolean }) {
       {ask && !data && <Button label={`Show live stations near ${lastPlace}`} onPress={byPlace} />}
       {!!error && <Problem message={error} onRetry={byPlace} />}
       {busy && !data && <Loading label="Finding chargers" />}
-      {data && <StationBrowser key={`${lastPlace}${me?.lat}`} data={data} me={me} title={me ? "near you" : `near ${lastPlace}`} start="map" limit={compact ? 5 : 20} compact={compact} />}
+      {data && <StationBrowser key={`${lastPlace}${me?.lat}`} data={data} me={me} title={me ? "near you" : !data.live && data.stations.every((s) => s.kmAway === null) ? `matching "${lastPlace}"` : `near ${lastPlace}`} start="map" limit={compact ? 5 : 20} compact={compact} />}
       {!data && !busy && !error && !ask && <Body muted>Loading…</Body>}
     </>
   );

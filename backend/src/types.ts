@@ -64,6 +64,12 @@ export interface StationSource {
   byId(id: string): Promise<Station | null>;
 }
 
+/** "17.44,78.38", as the app sends the phone's own position. */
+export function asPosition(text: string): Position | null {
+  const m = text.trim().match(/^(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)$/), p = m && { lat: Number(m[1]), lng: Number(m[2]) };
+  return p && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 ? p : null;
+}
+
 /** An error whose message is safe to show to a person using the app. */
 export class AppError extends Error {
   constructor(public status: number, public code: string, message: string) {

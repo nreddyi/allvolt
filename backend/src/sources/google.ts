@@ -1,6 +1,6 @@
 import type { DailyBudget } from "../budget.ts";
 import { decode, encode, split } from "../polyline.ts";
-import { AppError, type Connector, type Position, type RouteResult, type Station, type StationSource } from "../types.ts";
+import { AppError, asPosition, type Connector, type Position, type RouteResult, type Station, type StationSource } from "../types.ts";
 
 const TYPES: Record<string, string> = {
   EV_CONNECTOR_TYPE_CCS_COMBO_2: "CCS2",
@@ -86,7 +86,7 @@ export class GoogleSource implements StationSource {
     this.o.budget.spend(1);
     const reply = await this.call<RouteReply>(
       `${this.o.routesUrl ?? "https://routes.googleapis.com"}/directions/v2:computeRoutes`,
-      { origin: { address: from }, destination: { address: to }, travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE", regionCode: "in" },
+      { origin: waypoint(from), destination: waypoint(to), travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE", regionCode: "in" },
       "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline",
     );
     const route = reply.routes?.[0];
@@ -158,6 +158,10 @@ export class GoogleSource implements StationSource {
   }
 }
 
+function waypoint(text: string) {
+  const at = asPosition(text);
+  return at ? { location: { latLng: { latitude: at.lat, longitude: at.lng } } } : { address: text };
+}
 const round = (n: number) => Math.round(n * 10) / 10;
 const isOpen = (p: GooglePlace) => p.businessStatus !== "CLOSED_PERMANENTLY" && p.businessStatus !== "FUTURE_OPENING";
 

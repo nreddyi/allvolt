@@ -130,5 +130,8 @@ test("saved list: real places, honest about live status, no Google requests", as
   assert.deepEqual(kms, [...kms].sort((a, b) => a - b));
   assert.equal((await saved.byId(near[0]!.id))?.name, near[0]!.name);
   assert.equal(near[0]!.kmFromStart, null);
+  const brand = await saved.near("zeon");
+  assert.ok(brand.length > 20 && brand.every((s) => s.kmAway === null && /zeon/i.test(`${s.name} ${s.operator}`)));
+  assert.ok((await saved.between("12.97,77.59", "Kochi")).stations.length > 50);
   await assert.rejects(saved.near("Atlantis"), /does not know/);
 });

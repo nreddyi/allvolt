@@ -8,18 +8,27 @@ import { useStore } from "../../src/store";
 import { Text } from "../../src/Text";
 import { color, gap } from "../../src/theme";
 import { Body, Button, Card, Heading, IconButton, Screen, Title } from "../../src/ui";
+import type { Position } from "../../src/types";
+import { MY_LOCATION, whereAmI } from "../../src/whereAmI";
 import { useNotices } from "../../src/useNotices";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function Home() {
   const router = useRouter(), top = useSafeAreaInsets().top, { vehicle, battery, lastPlace } = useStore(), { unread } = useNotices();
   const [from, setFrom] = useState("Hyderabad"), [to, setTo] = useState(""), [error, setError] = useState("");
+  const [here, setHere] = useState<Position | null>(null), [finding, setFinding] = useState(false);
+  const startHere = async () => {
+    setFinding(true); setError("");
+    const p = await whereAmI();
+    setFinding(false);
+    if (typeof p === "string") setError(p); else { setHere(p); setFrom(MY_LOCATION); }
+  };
   const go = () => {
     const a = from.trim(), b = to.trim();
     if (a.length < 2 || b.length < 2) return setError("Enter where you start and where you are going.");
     if (a.toLowerCase() === b.toLowerCase()) return setError("Choose two different places.");
     setError("");
-    router.push({ pathname: "/trip", params: { from: a, to: b } });
+    router.push({ pathname: "/trip", params: a === MY_LOCATION && here ? { from: `${here.lat.toFixed(5)},${here.lng.toFixed(5)}`, fromName: a, to: b } : { from: a, to: b } });
   };
   return (
     <Screen>
@@ -35,6 +44,9 @@ export default function Home() {
         <Title>Where are you driving?</Title>
         <Ends from={from} to={to} onFrom={setFrom} onTo={setTo} onGo={go} />
         {!!error && <Text accessibilityRole="alert" style={{ color: color.ink, fontWeight: "700" }}>{error}</Text>}
+        <Pressable accessibilityRole="button" disabled={finding} onPress={startHere} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32, alignSelf: "flex-start" }}>
+          <Ionicons name="locate" size={18} color={color.ink} /><Text style={{ fontSize: 15, fontWeight: "600", color: color.ink }}>{finding ? "Finding you…" : "Start from my location"}</Text>
+        </Pressable>
         <Button label="Find chargers on the way" onPress={go} />
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>

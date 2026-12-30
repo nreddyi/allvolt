@@ -15,11 +15,11 @@ import { Body, Button, Card, Facts, Loading, Problem, Screen, Segments } from ".
 import { useLoad } from "../src/useLoad";
 
 export default function Trip() {
-  const p = useLocalSearchParams<{ from: string; to: string }>(), router = useRouter(), { vehicle, battery, setBattery } = useStore();
-  const [from, setFrom] = useState(p.from ?? ""), [to, setTo] = useState(p.to ?? ""), [tab, setTab] = useState<"all" | "stops">("all");
+  const p = useLocalSearchParams<{ from: string; to: string; fromName?: string }>(), router = useRouter(), { vehicle, battery, setBattery } = useStore();
+  const [from, setFrom] = useState(p.fromName ?? p.from ?? ""), [to, setTo] = useState(p.to ?? ""), [tab, setTab] = useState<"all" | "stops">("all");
   const { data, error, loading, reload } = useLoad(useCallback(() => api.between(p.from ?? "", p.to ?? ""), [p.from, p.to]));
-  const changed = from.trim() !== p.from || to.trim() !== p.to;
-  const go = () => { if (from.trim().length > 1 && to.trim().length > 1) router.setParams({ from: from.trim(), to: to.trim() }); };
+  const name = p.fromName ?? p.from, code = (t: string) => (p.fromName && t.trim() === p.fromName ? p.from : t.trim()), changed = code(from) !== p.from || code(to) !== p.to;
+  const go = () => { if (from.trim().length > 1 && to.trim().length > 1) router.setParams({ from: code(from), to: code(to), fromName: from.trim() === p.fromName ? p.fromName : undefined }); };
   return (
     <Screen>
       <View style={{ borderWidth: 1, borderColor: color.line, borderRadius: 18 }}><Ends from={from} to={to} onFrom={setFrom} onTo={setTo} onGo={go} /></View>
@@ -32,7 +32,7 @@ export default function Trip() {
         <>
           <Facts items={[[`${Math.round(data.distanceKm ?? 0)} km`, data.driveMinutes ? `${duration(data.driveMinutes)} driving` : "rough distance"], [String(data.stations.length), "stations on the way"]]} />
           <Segments<"all" | "stops"> items={[["all", "All chargers"], ["stops", "Suggested stops"]]} value={tab} onChange={setTab} />
-          {tab === "all" ? <StationBrowser key={`${p.from}/${p.to}`} data={data} title="on the way" start="map" /> : vehicle ? <Stops data={data} vehicle={vehicle} battery={battery} from={p.from} to={p.to} /> : <Body muted>Suggested stops need your car's range and connectors.</Body>}
+          {tab === "all" ? <StationBrowser key={`${p.from}/${p.to}`} data={data} title="on the way" start="map" /> : vehicle ? <Stops data={data} vehicle={vehicle} battery={battery} from={name} to={p.to} /> : <Body muted>Suggested stops need your car's range and connectors.</Body>}
         </>
       )}
     </Screen>

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { km, type Point } from "../polyline.ts";
-import { AppError, type Position, type RouteResult, type Station, type StationSource } from "../types.ts";
+import { AppError, asPosition, type Position, type RouteResult, type Station, type StationSource } from "../types.ts";
 
 interface Row { station: Station; at: Point; town: string; search: string }
 interface City { name: string; lat: number; lng: number; state: string }
@@ -54,7 +54,15 @@ export class SavedListSource implements StationSource {
   }
 
   async near(place: string | Position): Promise<Station[]> {
-    const centre: Point = typeof place === "string" ? this.locate(place) : [place.lat, place.lng];
+    let centre: Point;
+    try {
+      centre = typeof place === "string" ? this.locate(place) : [place.lat, place.lng];
+    } catch (e) {
+      // Not a place we know, so it may be the name of a station or a charging company.
+      const words = norm(String(place)).split(/\s+/), found = this.rows.filter((r) => words.every((w) => r.search.includes(w))).slice(0, 60);
+      if (!found.length) throw e;
+      return found.map((r) => r.station);
+    }
     return this.rows
       .map((r) => ({ r, d: km(centre, r.at) }))
       .filter((x) => x.d <= NEAR_KM)
@@ -84,13 +92,15 @@ export class SavedListSource implements StationSource {
 
   /** "Madhapur, Hyderabad" tries Madhapur first, then Hyderabad. */
   private locate(text: string): Point {
+    const at = asPosition(text);
+    if (at) return [at.lat, at.lng];
     for (const part of text.split(",").map(norm).filter(Boolean)) {
       const city = this.cities.find((c) => norm(c.name) === part);
       if (city) return [city.lat, city.lng];
       const here = this.rows.filter((r) => r.town === part);
       if (here.length) return [avg(here.map((r) => r.at[0])), avg(here.map((r) => r.at[1]))];
     }
-    throw new AppError(404, "unknown_place", `The saved list does not know "${text}". Try a nearby city.`);
+    throw new AppError(404, "unknown_place", `The saved list does not know "${text}". Try a nearby city, or a station or company name.`);
   }
 }
 

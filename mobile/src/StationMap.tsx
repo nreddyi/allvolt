@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, View } from "react-native";
 import Svg, { Circle, Line } from "react-native-svg";
 import { Badge } from "./art";
+import { Basemap } from "./Basemap";
 import cities from "./cities.json";
 import { topKw } from "./logic";
 import { Text } from "./Text";
@@ -12,7 +13,7 @@ import { IconButton } from "./ui";
 interface Camera { lat: number; lng: number; /** Pixels per degree. */ zoom: number }
 const PIN = 34;
 
-/** Shows where stations are, compared with each other and with cities. It is a drawing, not a street map. */
+/** Stations over main roads, rivers and city names. Works without a map key. Local streets are not included. */
 export function StationMap({ stations, ends, me, stops = [], height, onPress }: {
   stations: Station[]; ends?: [Position, Position] | null; me?: Position | null; stops?: Station[]; height: number; onPress(s: Station): void;
 }) {
@@ -60,6 +61,7 @@ export function StationMap({ stations, ends, me, stops = [], height, onPress }: 
       {width > 0 && (
         <>
           <Svg width={width} height={height} style={{ position: "absolute" }}>
+            <Basemap lat={cam.lat} lng={cam.lng} zoom={cam.zoom} width={width} height={height} />
             {line && <Line x1={line[0]!.x} y1={line[0]!.y} x2={line[1]!.x} y2={line[1]!.y} stroke={color.muted} strokeWidth={4} strokeDasharray="2 9" strokeLinecap="round" />}
             {names.map((n) => <Circle key={n.n} cx={n.x} cy={n.y} r={4} fill={color.muted} />)}
             {line?.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={7} fill={color.ink} stroke="#fff" strokeWidth={2} />)}
@@ -84,7 +86,7 @@ export function StationMap({ stations, ends, me, stops = [], height, onPress }: 
             <IconButton icon="add" label="Zoom in" bg="#fff" onPress={() => zoom(1.6)} /><IconButton icon="remove" label="Zoom out" bg="#fff" onPress={() => zoom(0.62)} />
             {moved && <IconButton icon="scan-outline" label="Show all" bg="#fff" onPress={() => setMoved(null)} />}
           </View>
-          <Text pointerEvents="none" style={{ position: "absolute", left: 10, bottom: 8, fontSize: 13, color: color.muted, backgroundColor: "#ffffffd9", borderRadius: 6, paddingHorizontal: 6 }}>Not a street map</Text>
+          <Text pointerEvents="none" style={{ position: "absolute", left: 10, bottom: 8, fontSize: 13, color: color.muted, backgroundColor: "#ffffffd9", borderRadius: 6, paddingHorizontal: 6 }}>Main roads only</Text>
         </>
       )}
     </View>

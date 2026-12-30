@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Badge } from "./art";
-import { applyFilters, type Filter, FILTERS } from "./logic";
+import { applyFilters, bestMatch, type Filter, FILTERS } from "./logic";
 import { StationMap } from "./StationMap";
 import { useStore } from "./store";
 import { Text } from "./Text";
@@ -19,12 +19,14 @@ export function StationBrowser({ data, title, me, start = "list", limit = 20, co
   for (const s of data.stations) if (s.operator) count.set(s.operator, (count.get(s.operator) ?? 0) + 1);
   const top = [...count].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => n);
   const list = applyFilters(data.stations, on, vehicle).filter((s) => !ops.length || (s.operator && ops.includes(s.operator)));
+  const best = bestMatch(list, vehicle), ordered = best ? [best, ...list.filter((s) => s !== best)] : list;
   const flip = <T,>(all: T[], x: T) => (all.includes(x) ? all.filter((y) => y !== x) : [...all, x]);
   const open = (s: Station) => router.push({ pathname: "/station/[source]/[id]", params: { source: s.source, id: s.id, ...(s.kmAway !== null && { away: String(s.kmAway) }) } });
   const strip = { flexGrow: 0, marginHorizontal: -gap }, inner = { gap: 8, paddingHorizontal: gap };
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={strip} contentContainerStyle={inner}>
+        <Chip label="All chargers" on={!on.length} onPress={() => setOn([])} />
         {FILTERS.filter(([k]) => (k !== "free" || data.live) && (k !== "fits" || vehicle)).map(([k, label]) => <Chip key={k} label={label} on={on.includes(k)} onPress={() => setOn(flip(on, k))} />)}
       </ScrollView>
       {top.length > 1 && !compact && (
@@ -43,7 +45,7 @@ export function StationBrowser({ data, title, me, start = "list", limit = 20, co
       {!drawable && data.live && !compact && <Body muted>Google's stations may only be drawn on a Google map, so they are shown as a list.</Body>}
       {!list.length && <Body muted>{on.length || ops.length ? "No stations match. Remove a filter." : "No charging stations were found here."}</Body>}
       {(view === "list" || compact || !drawable) && (
-        <View>{list.slice(0, shown).map((s) => <StationRow key={`${s.source}/${s.id}`} station={s} vehicle={vehicle} battery={battery} onPress={() => open(s)} />)}</View>
+        <View>{ordered.slice(0, shown).map((s) => <StationRow best={s === best} key={`${s.source}/${s.id}`} station={s} vehicle={vehicle} battery={battery} onPress={() => open(s)} />)}</View>
       )}
       {(view === "list" || !drawable) && !compact && list.length > shown && <Button kind="second" label="Show more" onPress={() => setShown(shown + 20)} />}
       <Credit info={data} />

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Share, View } from "react-native";
 import { api } from "../../src/api";
 import { Badge } from "../../src/art";
 import { co2Kg, kwh, rupees, totals } from "../../src/logic";
@@ -35,6 +35,10 @@ export default function Activity() {
               ))}
             </View>
           </Card>
+          <Button kind="second" icon="share-outline" label="Share this month's summary" onPress={() => {
+            const m = t.months.at(-1)!;
+            Share.share({ message: `Allvolt, ${new Date(`${m.key}-15T12:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}\n${kwh(m.wh)} kWh, ${rupees(m.paise)}${data!.past.some((s) => s.test) ? "\nIncludes test charges, where no money was taken." : ""}` }).catch(() => {});
+          }} />
           <Card><Heading>Energy by network</Heading>{t.networks.map((n) => <View key={n.name} style={{ gap: 5 }}><Row a={n.name} b={`${kwh(n.wh)} kWh`} /><Bar part={n.wh / maxN} /></View>)}</Card>
           <Card><Heading>About {co2Kg(t.wh)} kg CO₂ avoided</Heading><Body muted>Estimate against a petrol car: 6.5 km per kWh, 150 g/km for petrol and 0.71 kg per kWh for grid power.</Body></Card>
         </>

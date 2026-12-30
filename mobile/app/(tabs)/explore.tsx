@@ -12,7 +12,7 @@ export default function Explore() {
     <Screen top>
       <Title>Explore</Title>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-        <View style={{ flex: 1 }}><Field label="Where do you want to charge?" value={place} onChangeText={setPlace} placeholder="City, area or address" returnKeyType="search" onSubmitEditing={go} /></View>
+        <View style={{ flex: 1 }}><Field label="Where do you want to charge?" value={place} onChangeText={setPlace} placeholder="City, station or company" returnKeyType="search" onSubmitEditing={go} /></View>
         <View style={{ paddingBottom: 3 }}><IconButton icon="search" label="Search" onPress={go} /></View>
       </View>
       <Button kind="second" icon="swap-vertical" label="Between two places" onPress={() => router.push("/")} />

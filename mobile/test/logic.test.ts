@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFilters, batteryOnArrival, chargeMinutes, fits, paiseFor, planStops, rupees, status, totals } from "../src/logic.ts";
+import { applyFilters, batteryOnArrival, bestMatch, chargeMinutes, fits, paiseFor, planStops, reportedRate, rupees, status, totals } from "../src/logic.ts";
 import type { Connector, Session, Station, Vehicle } from "../src/types.ts";
 
 const now = Date.parse("2026-12-30T10:00:00Z");
@@ -61,4 +61,14 @@ test("charging time and the amount to hold", () => {
   assert.ok(chargeMinutes(car, 60, false, 80, 100)! > 15);
   assert.equal(chargeMinutes({ ...car, dcKw: null }, 60, false, 20, 80), null);
   assert.equal(paiseFor(20_700, 1900), 46_410);
+});
+test("best match weighs distance, speed, price and fit", () => {
+  const s = (id: string, kmAway: number | null, c: Partial<Connector>, x: Partial<Station> = {}) => st([con(c)], { id, kmAway, ...x });
+  assert.equal(bestMatch([s("slow", 1, { maxKw: 7 }), s("near", 4, {}), s("far", 40, { maxKw: 240 })], car)?.id, "near");
+  assert.equal(bestMatch([s("dear", 3, {}, { reportedPrice: "40/kWh" }), s("cheap", 5, {}, { reportedPrice: "14/kWh" })], car)?.id, "cheap");
+  assert.equal(bestMatch([s("full", 1, { free: 0 }), s("other", 1, { type: "CHAdeMO" }), s("unknown", null, {})], car), null);
+});
+test("reported prices are used only when clear", () => {
+  const r = (reportedPrice: string | null) => reportedRate(st([], { reportedPrice }));
+  assert.deepEqual([r("Rs 17.99/Kw"), r("19/kWh"), r("DC 240Kw @ Rs 17.99/Kw"), r("FREE"), r("500"), r(null)], [17.99, 19, null, null, null, null]);
 });

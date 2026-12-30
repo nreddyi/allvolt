@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, type TextInputProps, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge } from "./art";
-import { batteryOnArrival, fits, RESERVE, status, topKw } from "./logic";
+import { batteryOnArrival, driveMinutes, duration, fits, reportedRate, RESERVE, status, topKw } from "./logic";
 import { Text, TextInput } from "./Text";
 import { color, gap } from "./theme";
 import type { SourceInfo, Station, Vehicle } from "./types";
@@ -13,7 +13,7 @@ export type IconName = ComponentProps<typeof Ionicons>["name"];
 export function Screen({ children, top, clear }: { children: ReactNode; top?: boolean; clear?: boolean }) {
   const inset = useSafeAreaInsets();
   return (
-    <ScrollView style={[s.screen, clear && { backgroundColor: "transparent" }]} keyboardShouldPersistTaps="handled"
+    <ScrollView style={[s.screen, clear && { backgroundColor: "transparent" }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       contentContainerStyle={{ padding: gap, paddingTop: top ? inset.top + 16 : 16, paddingBottom: 32, gap, width: "100%", maxWidth: 640, alignSelf: "center" }}>
       {children}
     </ScrollView>
@@ -72,8 +72,8 @@ export const Credit = ({ info }: { info: SourceInfo }) => (
 
 export const toneColor = { good: color.greenText, warn: color.amber, none: color.muted };
 
-export function StationRow({ station, vehicle, battery, onPress }: { station: Station; vehicle: Vehicle | null; battery: number; onPress(): void }) {
-  const st = status(station), kw = topKw(station), arrive = batteryOnArrival(station.kmFromStart, vehicle, battery);
+export function StationRow({ station, vehicle, battery, onPress, best }: { station: Station; vehicle: Vehicle | null; battery: number; onPress(): void; best?: boolean }) {
+  const rate = reportedRate(station), st = status(station), kw = topKw(station), arrive = batteryOnArrival(station.kmFromStart, vehicle, battery);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: color.card }]}>
       <View style={{ width: 62 }}>
@@ -84,10 +84,11 @@ export function StationRow({ station, vehicle, battery, onPress }: { station: St
           {station.operator && <Badge name={station.operator} size={26} />}
           <Text style={[s.name, { flex: 1 }]}>{station.name}</Text>
         </View>
-        {station.operator && <Text style={s.small}>{station.operator}</Text>}
+        {best && <Text style={{ fontSize: 14, fontWeight: "700", color: color.greenText }}>Best match{vehicle ? " for your car" : ""}</Text>}
+        <Text style={s.small}>{[station.operator, [...new Set(station.connectors.map((c) => c.type).filter((t) => t !== "Other"))].join(", ")].filter(Boolean).join(". ")}</Text>
         <Text style={s.small} numberOfLines={2}>{station.address}</Text>
         <Text style={{ fontSize: 14, color: toneColor[st.tone], fontWeight: "600" }}>{st.text}{st.detail ? `, ${st.detail}` : ""}</Text>
-        {station.kmAway !== null && <Text style={s.small}>{station.kmAway} km away</Text>}
+        {station.kmAway !== null && <Text style={s.small}>{station.kmAway} km, about {duration(driveMinutes(station.kmAway))}</Text>}
         {station.kmFromStart !== null && (
           <Text style={s.small}>After {Math.round(station.kmFromStart)} km{station.detourKm !== null ? `, ${station.detourKm} km detour` : ""}</Text>
         )}
@@ -96,7 +97,10 @@ export function StationRow({ station, vehicle, battery, onPress }: { station: St
           : <Text style={s.small}>Arrive with about {arrive}%</Text>)}
         {fits(station, vehicle) === false && <Text style={[s.small, { color: color.amber }]}>Does not fit your car</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={color.muted} />
+      <View style={{ alignItems: "flex-end", gap: 6 }}>
+        {rate !== null && <View style={{ alignItems: "flex-end" }}><Text style={{ fontSize: 15, fontWeight: "700", color: color.ink }}>₹{rate}</Text><Text style={s.small}>per kWh</Text></View>}
+        <Ionicons name="chevron-forward" size={18} color={color.muted} />
+      </View>
     </Pressable>
   );
 }

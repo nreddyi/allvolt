@@ -13,7 +13,7 @@ const SLIDES = [
 ] as const;
 
 export const Splash = () => (
-  <View style={{ flex: 1, backgroundColor: color.green, alignItems: "center", justifyContent: "center", gap: 20 }}><Logo size={140} ring={color.ink} /></View>
+  <View style={{ flex: 1, backgroundColor: color.green, alignItems: "center", justifyContent: "center", gap: 20 }}><Logo size={140} ring={color.ink} /><View style={{ alignItems: "center", gap: 4 }}><Text style={{ fontSize: 44, fontWeight: "700", letterSpacing: -2, color: color.ink }}>Allvolt</Text><Text style={{ fontSize: 17, color: color.ink }}>One app. Every EV charger.</Text></View></View>
 );
 
 export function Welcome({ onDone }: { onDone(): void }) {

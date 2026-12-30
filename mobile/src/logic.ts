@@ -121,3 +121,23 @@ export function planStops(list: Station[], distance: number, v: Vehicle, start: 
 export const paiseFor = (wh: number, paisePerKwh: number, gstPercent = 18) => Math.ceil((wh * paisePerKwh * (100 + gstPercent)) / 100_000);
 /** Against a petrol car: 6.5 km per kWh, 150 g/km for petrol, 0.71 kg per kWh for grid power. */
 export const co2Kg = (wh: number) => Math.round((wh / 1000) * 0.265);
+
+/** People type prices freely ("19/kWh", "Rs 17.99/Kw"). Only a clear single price per kWh is used. */
+export function reportedRate(s: Station): number | null {
+  const n = s.reportedPrice?.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  return n.length === 1 && n[0]! >= 5 && n[0]! <= 60 ? n[0]! : null;
+}
+/** A rough drive in and around a city. */
+export const driveMinutes = (km: number) => Math.max(2, Math.round((km / 28) * 60));
+
+/** The station that costs the driver least: drive time, plus time to charge 20 to 80%, plus the price. */
+export function bestMatch(list: Station[], v: Vehicle | null): Station | null {
+  let best: { s: Station; score: number } | null = null;
+  for (const s of list) {
+    const plugs = s.connectors.filter((c) => (c.maxKw ?? 0) >= 25 && (v ? v.connectors.includes(c.type) : c.type === "CCS2") && c.free !== 0);
+    if (s.kmAway === null || s.temporarilyClosed || !plugs.length) continue;
+    const kw = Math.min(Math.max(...plugs.map((c) => c.maxKw!)), v?.dcKw ?? 60), score = driveMinutes(s.kmAway) + ((v?.batteryKwh ?? 40) * 0.6 * 60) / kw + (reportedRate(s) ?? 22) * 1.5;
+    if (!best || score < best.score) best = { s, score };
+  }
+  return best?.s ?? null;
+}

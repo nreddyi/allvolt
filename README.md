@@ -89,3 +89,5 @@ Run `npm run check` and `npm test` in `backend` and in `mobile`. GitHub runs the
 ## Data credits
 
 Saved stations: © [Open Charge Map](https://openchargemap.org) contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified. Export of 27 December 2026.
+
+Map drawing: main roads, rivers, lakes and coast from [Natural Earth](https://www.naturalearthdata.com) (public domain), simplified. No borders and no local streets.
