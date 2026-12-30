@@ -31,7 +31,10 @@ export default function Charging() {
       {data && !data.networks.length && <Card><Heading>Not available yet</Heading><Body>No charging network is connected. Find a charger here and start it with that network's own app.</Body></Card>}
       {data?.networks.map((n) => (
         <View key={n.id} style={{ gap: 12 }}>
-          {n.test ? <TestLabel /> : <Heading>{n.name}</Heading>}
+          <Heading>{n.name}</Heading>
+          {n.test && <TestLabel pretend={n.pretend} />}
+          {!n.available && <Body muted>This network is not answering right now.</Body>}
+          {n.available && !n.stations.length && <Body muted>No chargers to show.</Body>}
           {n.stations.map((st) => {
             const free = st.connectors.filter((c) => c.status === "free").length;
             return (
@@ -46,7 +49,7 @@ export default function Charging() {
           })}
         </View>
       ))}
-      {!!data?.past.length && <Heading>Past charges</Heading>}
+      {!!data?.past.length && <><Heading>Past charges</Heading><Button kind="second" label="See totals" onPress={() => router.push("/activity")} /></>}
       {data?.past.map((x) => (
         <Pressable key={x.id} accessibilityRole="button" onPress={() => open(x)} style={s.row}>
           <View style={{ flex: 1 }}>

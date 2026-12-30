@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { ChargeConnector, ChargeStation, ChargingNetwork, Payments, Reading, StartReply } from "./types.ts";
+import type { ChargeConnector, ChargeStation, ChargingNetwork, Payments, Progress, StartReply } from "./types.ts";
 
 type Behaviour = "works" | "in use" | "refuses" | "silent";
 interface TestConnector extends Omit<ChargeConnector, "status"> { does: Behaviour }
@@ -21,6 +21,7 @@ export class TestNetwork implements ChargingNetwork {
   id = "test";
   name = "Allvolt test network";
   test = true;
+  appearsWithinMs = 0;
 
   /** speed: how many pretend seconds pass in each real second. */
   constructor(private db: DatabaseSync, private speed = 60, private now = Date.now) {}
@@ -34,21 +35,21 @@ export class TestNetwork implements ChargingNetwork {
   }
 
   async start(ref: string, stationId: string, connectorId: string): Promise<StartReply> {
-    if (this.row(ref)) return { accepted: true };
+    if (this.row(ref)) return { accepted: true, confirmed: true };
     const found = STATIONS.find((s) => s.id === stationId)?.connectors.find((x) => x.id === connectorId);
     if (!found) return { accepted: false, reason: "This charger does not exist." };
     if (found.does === "silent") return new Promise(() => {});
     if (found.does === "refuses") return { accepted: false, reason: "The charger refused to start. Check that the plug is fully in, or try another one." };
     if (this.status(stationId, connectorId, found.does) !== "free") return { accepted: false, reason: "Someone else is using this charger." };
     this.db.prepare("INSERT INTO test_charges (ref, station_id, connector_id, started_at) VALUES (?,?,?,?)").run(ref, stationId, connectorId, this.now());
-    return { accepted: true };
+    return { accepted: true, confirmed: true };
   }
 
   async stop(ref: string): Promise<void> {
     this.db.prepare("UPDATE test_charges SET stopped_at = ? WHERE ref = ? AND stopped_at IS NULL").run(this.now(), ref);
   }
 
-  async read(ref: string): Promise<Reading | null> {
+  async read(ref: string): Promise<Progress | null> {
     const row = this.row(ref);
     if (!row) return null;
     const k = STATIONS.find((s) => s.id === row.station_id)!.connectors.find((x) => x.id === row.connector_id)!;

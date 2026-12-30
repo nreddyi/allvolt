@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Network, Quote, SearchResult, Session, SourceInfo, Station } from "./types";
+import type { Me, Network, Quote, SearchResult, Session, SourceInfo, Station, Ticket } from "./types";
 
 /**
  * Where the backend is. In development it is the computer running Expo.
@@ -66,6 +66,13 @@ export const api = {
     get<Quote>("/api/charging/quote", { network, station, connector, holdPaise: String(holdPaise) }),
   sessions: () => mine<{ active: Session | null; past: Session[] }>("/api/sessions"),
   session: (id: string) => mine<Session>(`/api/sessions/${encodeURIComponent(id)}`),
+  me: () => mine<Me>("/api/me"),
+  sendCode: (phone: string) => mine<{ sentBy: "sms" | "terminal" }>("/api/me/code", "POST", { phone }),
+  verify: (phone: string, code: string) => mine<Me>("/api/me/verify", "POST", { phone, code }),
+  signOut: () => mine<Me>("/api/me/signout", "POST"),
+  deleteAccount: () => mine<Me>("/api/me", "DELETE"),
+  tickets: () => mine<{ tickets: Ticket[] }>("/api/support"),
+  askForHelp: (message: string, sessionId?: string) => mine<{ ok: true }>("/api/support", "POST", { message, sessionId }),
   startCharge: (b: { requestId: string; network: string; stationId: string; connectorId: string; holdPaise: number }) => mine<Session>("/api/sessions", "POST", b),
   stopCharge: (id: string) => mine<Session>(`/api/sessions/${encodeURIComponent(id)}/stop`, "POST"),
   near: (place: string) => get<SearchResult>("/api/stations/near", { place }),

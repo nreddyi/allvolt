@@ -29,7 +29,7 @@ export default function SessionScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: x.state === "finished" ? "Receipt" : "Your charge" }} />
-      {x.test && <TestLabel />}
+      {x.test && <TestLabel pretend={x.network === "test"} />}
       <Title>{STATE[x.state]}</Title>
       <Body muted>{x.stationName}, {x.connectorLabel}. {x.connectorType}, {x.kw} kW</Body>
       {!!error && !isOver(x) && <Problem message={`${error} The charge itself is not affected.`} />}
@@ -50,7 +50,7 @@ export default function SessionScreen() {
         </View>
       )}
       {old && <Body muted>Last reading {ago(x.readingAt!)}. Waiting for the charging network.</Body>}
-      {x.test && x.state === "charging" && <Body muted>Test charging runs faster than real time.</Body>}
+      {x.network === "test" && x.state === "charging" && <Body muted>Test charging runs faster than real time.</Body>}
       {!!problem && <Problem message={problem} />}
       {x.state === "charging" && (sure
         ? <Card><Heading>Stop charging now?</Heading><Body>You pay only for the energy delivered.</Body><Button label="Stop charging" onPress={stop} /><Button kind="second" label="Keep charging" onPress={() => setSure(false)} /></Card>
@@ -68,6 +68,7 @@ export default function SessionScreen() {
           <Body muted>{new Date(x.endedAt!).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" })}{x.test ? ". Test receipt, not a tax invoice." : ""}</Body>
         </>
       )}
+      {isOver(x) && <Button kind="second" label="Get help with this charge" onPress={() => router.push({ pathname: "/help", params: { session: x.id } })} />}
       {isOver(x) && <Button label="Done" onPress={() => router.navigate("/charging")} />}
     </Screen>
   );

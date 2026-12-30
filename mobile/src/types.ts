@@ -12,7 +12,9 @@ export interface SearchResult extends SourceInfo { stations: Station[]; distance
 
 export interface ChargeConnector { id: string; label: string; type: string; kw: number; status: "free" | "busy" | "broken"; paisePerKwh: number }
 export interface ChargeStation { id: string; name: string; address: string; connectors: ChargeConnector[] }
-export interface Network { id: string; name: string; test: boolean; stations: ChargeStation[] }
+export interface Network { id: string; name: string; test: boolean; pretend: boolean; available: boolean; stations: ChargeStation[] }
+export interface Me { signedIn: boolean; phone: string | null; codeBy: "sms" | "terminal" | null }
+export interface Ticket { id: string; message: string; reply: string | null; status: "open" | "closed"; createdAt: string; station: string | null }
 export interface Quote { holdPaise: number; maxWh: number; minutes: number; gstPercent: number; energyPaise: number; gstPaise: number; totalPaise: number }
 export interface Session {
   id: string; state: "pending" | "checking" | "charging" | "stopping" | "billing" | "finished" | "failed"; test: boolean;

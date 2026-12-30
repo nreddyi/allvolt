@@ -9,7 +9,8 @@ import { bill, whFor } from "../src/charging/money.ts";
 import { Sessions } from "../src/charging/sessions.ts";
 import { TestNetwork, TestPayments } from "../src/charging/testNetwork.ts";
 import { openDb } from "../src/db.ts";
-import { Devices } from "../src/devices.ts";
+import { buildPlatform } from "../src/platform.ts";
+import { Secrets } from "../src/security.ts";
 import { SavedListSource } from "../src/sources/savedList.ts";
 
 const open: Server[] = [];
@@ -21,12 +22,12 @@ function world() {
   const clock = { t: 1_800_000_000_000 };
   const now = () => clock.t;
   const net = new TestNetwork(db, 1, now), pay = new TestPayments(db);
-  const make = () => new Sessions({ db, networks: [net], payments: pay, now, replyMs: 30, giveUpMs: 1000 });
-  const devices = new Devices(db);
-  const device = () => devices.check(`Bearer ${devices.create()}`);
+  const make = () => new Sessions({ db, networks: () => [net], network: () => net, payments: pay, now, replyMs: 30, giveUpMs: 1000 });
+  let n = 0;
+  const device = () => `driver-${++n}`;
   const money = (id: string) => ({ ...(db.prepare("SELECT held, taken, state FROM test_payments WHERE session_id = ?").get(id) as object) });
   const ask = (x = {}) => ({ requestId: randomUUID(), network: "test", stationId: "T1", connectorId: "1", holdPaise: 50_000, ...x });
-  return { db, clock, net, pay, make, s: make(), device, devices, money, ask };
+  return { db, clock, net, pay, make, s: make(), device, money, ask };
 }
 
 test("bill: whole paise, GST added, never above the hold", () => {
@@ -159,14 +160,15 @@ test("server restart: a new server picks up the charge", async () => {
   assert.equal(again.get(me, a.id).state, "finished");
 });
 
-test("test and real money cannot be mixed", () => {
+test("test and real money cannot be mixed", async () => {
   const w = world();
-  assert.throws(() => new Sessions({ db: w.db, networks: [Object.assign(new TestNetwork(w.db), { test: false })], payments: w.pay }));
+  w.net.test = false;
+  await assert.rejects(w.s.start(w.device(), w.ask(), true), { code: "no_payments" });
 });
 
 test("web API: needs a device, checks input, runs a charge", async () => {
   const w = world();
-  const app = createServer(createApp({ sources: [new SavedListSource("data")], budget: new DailyBudget(1, "/nonexistent/x"), charging: { sessions: w.s, devices: w.devices } }));
+  const app = createServer(createApp({ sources: [new SavedListSource("data")], budget: new DailyBudget(1, "/nonexistent/x"), platform: { ...buildPlatform({ db: w.db, secrets: new Secrets("x".repeat(40)), payments: w.pay, testNetwork: w.net, fetcher: async () => { throw new Error("offline"); }, publicUrl: "http://localhost", sender: null }), sessions: w.s } }));
   await new Promise<void>((r) => app.listen(0, "127.0.0.1", () => r()));
   open.push(app);
   const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}/api`;

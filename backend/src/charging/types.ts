@@ -13,7 +13,11 @@ export interface ChargingNetwork {
   start(ref: string, stationId: string, connectorId: string): Promise<StartReply>;
   /** Safe to repeat, also for a ref the network does not know. */
   stop(ref: string): Promise<void>;
-  /** null when the network has no charge with this ref. */
+  /** How long a charge may take to show up after the network accepts it. */
+  appearsWithinMs: number;
+  /** Set for a partner network: who gets paid, and our share in hundredths of a percent. */
+  operator?: { id: string; commissionBp: number };
+  /** null when the network has no charge with this ref, or none yet. */
   read(ref: string): Promise<Reading | null>;
 }
 
@@ -27,8 +31,10 @@ export interface ChargeConnector {
   /** Price per kWh in paise, before GST. */
   paisePerKwh: number;
 }
-export type StartReply = { accepted: true } | { accepted: false; reason: string };
-export interface Reading {
+/** confirmed: power is on. Otherwise the network only took the request, and read() tells when it starts. */
+export type StartReply = { accepted: true; confirmed: boolean } | { accepted: false; reason: string };
+export type Reading = Progress | { state: "rejected"; reason: string };
+export interface Progress {
   /** "finished" means the energy figure is final and can be billed. */
   state: "charging" | "finished";
   wh: number;

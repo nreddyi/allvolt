@@ -46,7 +46,7 @@ export default function Charge() {
       {loading && <Loading label="Checking chargers" />}
       {error && <Problem message={error} onRetry={reload} />}
       {data && !st && <Problem message="This station is no longer available." />}
-      {net?.test && <TestLabel />}
+      {net?.test && <TestLabel pretend={net.pretend} />}
       {st && <Heading>Choose a charger</Heading>}
       {st?.connectors.map((c) => {
         const on = c.id === chosen?.id, off = c.status !== "free";

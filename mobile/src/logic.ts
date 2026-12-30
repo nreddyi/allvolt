@@ -63,3 +63,20 @@ export function applyFilters(list: Station[], on: Filter[], v: Vehicle | null): 
     (!on.includes("fast") || (topKw(s) ?? 0) >= 50) &&
     (!on.includes("fits") || fits(s, v) === true));
 }
+
+export interface Totals { charges: number; wh: number; paise: number; months: { key: string; paise: number; wh: number }[]; networks: { name: string; wh: number }[] }
+/** Adds up finished charges. Months are in the phone's own time zone, oldest first. */
+export function totals(list: Session[]): Totals {
+  const months = new Map<string, { paise: number; wh: number }>(), nets = new Map<string, number>();
+  const done = list.filter((s) => s.state === "finished");
+  for (const s of done) {
+    const d = new Date(s.endedAt ?? s.createdAt), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, m = months.get(key) ?? { paise: 0, wh: 0 };
+    months.set(key, { paise: m.paise + s.totalPaise, wh: m.wh + s.wh });
+    nets.set(s.networkName, (nets.get(s.networkName) ?? 0) + s.wh);
+  }
+  return {
+    charges: done.length, wh: done.reduce((n, s) => n + s.wh, 0), paise: done.reduce((n, s) => n + s.totalPaise, 0),
+    months: [...months].map(([key, v]) => ({ key, ...v })).sort((a, b) => a.key.localeCompare(b.key)).slice(-6),
+    networks: [...nets].map(([name, wh]) => ({ name, wh })).sort((a, b) => b.wh - a.wh),
+  };
+}

@@ -79,14 +79,34 @@ The server owns every charge, so closing the app or restarting the server does n
 | `GET /api/sessions`, `GET /api/sessions/ID` | Your charges |
 | `POST /api/sessions/ID/stop` | Stops a charge |
 
-**To connect a real network:** write a class with the functions in `ChargingNetwork` (`src/charging/types.ts`) that talks to its OCPI address, and add it in `src/server.ts`. Real networks also need a real `Payments` class. The server refuses to mix test and real.
+## Operators and OCPI
+
+Operators register in the console and give an OCPI 2.2.1 versions address and a token. `src/ocpi/` reads their locations, tariffs and sessions, sends start and stop commands, and accepts updates at `/ocpi`.
+
+| Supported | Not yet |
+|---|---|
+| Reading locations, tariffs and sessions | The OCPI credentials handshake: both sides enter tokens by hand |
+| Start and stop commands and their results | Updates to locations and tariffs sent to us: they are re-read every 30 seconds |
+| Session updates and final records (CDRs) sent to us | Prices with time, parking or fixed fees: those chargers are left out |
+
+An operator can be `pending`, `sandbox` (drivers see it, marked as testing, no money) or `suspended`. `live` is refused until real payments exist: write a class for `Payments` in `src/charging/types.ts` and use it in `src/server.ts`. The server refuses to mix test payments and real networks.
+
+For a network without OCPI, write a class for `ChargingNetwork` in the same file.
+
+## Security
+
+- Operator tokens are encrypted. Passwords, sign-in codes and login tokens are stored only as hashes.
+- Operator addresses must use https and cannot point inside your own network.
+- Operators can only see and update their own charges.
+- What staff do is kept in the activity log.
+- `secret.key`, `allvolt.db` and `.env` hold private data. Git ignores them. Losing `secret.key` means operators must enter their tokens again.
 
 `TEST_NETWORK=no` in `.env` turns the test network off. It is off by default when `NODE_ENV=production`.
 
-**Still needed before real charges:** sign-in (each installed app now counts as one person), PostgreSQL in place of the single database file, a real payment company, tariffs with time or parking fees, and staff tools for charges that go wrong.
+**Still needed before real charges:** a payment company, an SMS company, PostgreSQL in place of the single database file, refunds, tax invoices, a "forgot password" step in the console, and an outside security review.
 
 ## Before putting it online
 
-It only accepts visitors from your own computer, or your Wi-Fi with `ALLOW_PHONE=yes`. A public version needs sign-in, HTTPS and hosting.
+It only accepts visitors from your own computer, or your Wi-Fi with `ALLOW_PHONE=yes`. With `NODE_ENV=production` it refuses to start without `PUBLIC_URL` (https) and `APP_SECRET`. Behind a proxy, set Express's `trust proxy`, or all visitors share one request limit.
 
 The saved list in `data/stations.json` is © Open Charge Map contributors, CC BY 4.0, simplified.

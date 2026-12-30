@@ -15,7 +15,7 @@ export default function AddVehicle() {
     if (!(km >= 20 && km <= 1500)) return setError("Enter a range between 20 and 1500 km.");
     if (!con.length) return setError("Choose at least one connector.");
     addVehicle({ name: name.trim().slice(0, 40), rangeKm: Math.round(km), connectors: con });
-    router.back();
+    if (router.canGoBack()) router.back(); else router.replace("/profile");
   };
   return (
     <Screen>

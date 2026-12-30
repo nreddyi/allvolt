@@ -13,6 +13,9 @@ export default function Layout() {
         <Stack.Screen name="station/[source]/[id]" options={{ title: "Station" }} />
         <Stack.Screen name="charge/[network]/[station]" options={{ title: "Start a charge" }} />
         <Stack.Screen name="session/[id]" options={{ title: "Your charge" }} />
+        <Stack.Screen name="signin" options={{ title: "Sign in" }} />
+        <Stack.Screen name="activity" options={{ title: "Activity" }} />
+        <Stack.Screen name="help" options={{ title: "Help" }} />
         <Stack.Screen name="vehicle" options={{ title: "Add a vehicle" }} />
       </Stack>
     </StoreProvider>

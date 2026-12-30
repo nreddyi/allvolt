@@ -5,7 +5,7 @@ One app. Every EV charger. ("Allvolt" is a working name.)
 | Folder | What it is |
 |---|---|
 | `mobile/` | The app for Android and iPhone (React Native, Expo, TypeScript) |
-| `backend/` | The server that finds charging stations (Node.js, Express, TypeScript) |
+| `backend/` | The server: stations, charging, accounts, and the web console for operators and admins |
 | `prototype/` | The clickable design with all 17 screens. Its charging and payments are simulated |
 
 ## Run it on your computer
@@ -39,6 +39,26 @@ The app opens in your browser at http://localhost:8081. The prototype is at http
 
 If the phone says the server did not answer, allow Node.js through your computer's firewall.
 
+## The web console
+
+Operators and admins use http://localhost:3000/console. Make yourself an admin (choose your own email):
+
+```
+cd backend
+npm run admin -- you@example.com
+```
+
+It prints a password once. Running it again gives a new one.
+
+**To see an operator join:** you can play both sides with a pretend charging company.
+
+1. In a third terminal: `cd backend`, then `npm run mock-operator`. It prints an address and a token.
+2. Open the console in a private window and register a charging network.
+3. Under Connection, enter the address and token, save, and run the check.
+4. In your admin window, open Operators and approve it.
+5. In the app, open Charging. The company's stations are there, and you can charge on them.
+6. Back in the admin window, make a settlement.
+
 ## Live charger status
 
 Without a Google key the app searches a saved list of about 1,900 real stations, which cannot say what is free right now. To turn on live status, follow [backend/README.md](backend/README.md).
@@ -47,11 +67,14 @@ Without a Google key the app searches a saved list of about 1,900 real stations,
 
 | Works now | Not built yet |
 |---|---|
-| Chargers between two places, near a place or near you | Real charging networks and real payments |
+| Chargers between two places, near a place or near you | Going live with a real network |
 | Free and busy counts, where Google has them | Sign-in and accounts |
 | Station details, saved stations and directions | Map view |
 | Vehicles, with fit and battery on arrival | Tax invoices |
-| Start, watch, stop and bill a charge on a **test network** | Admin dashboard and operator portal |
+| Start, watch, stop and bill a charge on a **test network** | Payment by UPI or card |
+| Phone sign-in, activity totals and help requests | SMS for sign-in codes (codes appear in the server window) |
+| Operator portal: connect a network over OCPI 2.2.1 | Push notifications |
+| Admin dashboard: operators, charges, settlements, support | PostgreSQL and hosting |
 
 Starting a real charge needs an agreement with at least one charging network. Until then the Charging tab uses a test network. Every screen that shows it is labelled, no electricity is delivered and no money is taken.
 
