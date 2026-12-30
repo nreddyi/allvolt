@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applyFilters, batteryOnArrival, fits, status } from "../src/logic.ts";
+import type { Connector, Station, Vehicle } from "../src/types.ts";
+
+const now = Date.parse("2026-12-30T10:00:00Z");
+const con = (x: Partial<Connector> = {}): Connector => ({ type: "CCS2", maxKw: 60, total: 4, free: null, outOfService: null, updatedAt: null, ...x });
+const st = (connectors: Connector[], x: Partial<Station> = {}): Station => ({
+  source: "google", id: "1", name: "A", address: "", mapsUrl: null, reportedPrice: null, lastChecked: null, temporarilyClosed: false,
+  connectors, hasLiveStatus: false, kmFromStart: null, detourKm: null, credits: [], ...x,
+});
+const car: Vehicle = { id: "v", name: "Car", rangeKm: 300, connectors: ["CCS2"] };
+
+test("status never claims a charger is free without a count", () => {
+  assert.equal(status(st([con()]), now).text, "Live status not shared");
+  assert.equal(status(st([]), now).tone, "none");
+});
+test("status counts only connectors that report, and marks old counts", () => {
+  const fresh = st([con({ free: 3, updatedAt: "2026-12-30T09:56:00Z" }), con({ total: 9 })]);
+  assert.deepEqual(status(fresh, now), { text: "3 of 4 free", detail: "updated 4 min ago", tone: "good" });
+  assert.equal(status(st([con({ free: 3, updatedAt: "2026-12-30T05:00:00Z" })]), now).tone, "warn");
+  assert.equal(status(st([con({ free: 3 })]), now).tone, "warn");
+  assert.equal(status(st([con({ free: 0, updatedAt: "2026-12-30T09:56:00Z" })]), now).tone, "warn");
+});
+test("fits is unknown when connectors are not known", () => {
+  assert.equal(fits(st([con()]), car), true);
+  assert.equal(fits(st([con({ type: "CHAdeMO" })]), car), false);
+  assert.equal(fits(st([con({ type: "CHAdeMO" }), con({ type: "Other" })]), car), null);
+  assert.equal(fits(st([]), car), null);
+  assert.equal(fits(st([con()]), null), null);
+});
+test("battery on arrival and filters", () => {
+  assert.equal(batteryOnArrival(150, car, 80), 30);
+  assert.equal(batteryOnArrival(null, car, 80), null);
+  const list = [st([con({ maxKw: 7 })]), st([con({ free: 1 })])];
+  assert.equal(applyFilters(list, ["fast"], car).length, 1);
+  assert.equal(applyFilters(list, ["free", "fits"], car).length, 1);
+});

@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Allvolt",
+    "slug": "allvolt",
+    "scheme": "allvolt",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.allvolt.app"
+    },
+    "android": {
+      "package": "com.allvolt.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#2DF08C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allvolt uses your location to find chargers near you."
+        }
+      ]
+    ]
+  }
+}
