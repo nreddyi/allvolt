@@ -31,7 +31,7 @@ export function createApp({ sources, budget, platform, consoleDir, secure = fals
   const app = express();
   app.disable("x-powered-by");
   const main = sources[0];
-  const about = { source: main.id, live: main.live, attribution: main.attribution, notice: main.notice };
+  const about = { source: main.id, live: main.live, pretend: !!main.pretend, attribution: main.attribution, notice: main.notice };
 
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store").set("Vary", "Origin");
@@ -43,7 +43,7 @@ export function createApp({ sources, budget, platform, consoleDir, secure = fals
   });
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, ...about, searchesLeftToday: main.live ? budget.left : null });
+    res.json({ ok: true, ...about, searchesLeftToday: main.live && !main.pretend ? budget.left : null });
   });
 
   const limit = perMinuteLimit(perMinute);
@@ -66,7 +66,7 @@ export function createApp({ sources, budget, platform, consoleDir, secure = fals
     const src = sources.find((s) => s.id === req.params.source);
     const station = src && (await src.byId(String(req.params.id)));
     if (!src || !station) throw new AppError(404, "no_station", "This station is no longer listed.");
-    res.json({ source: src.id, live: src.live, attribution: src.attribution, notice: src.notice, fetchedAt: new Date().toISOString(), station });
+    res.json({ source: src.id, live: src.live, pretend: !!src.pretend, attribution: src.attribution, notice: src.notice, fetchedAt: new Date().toISOString(), station });
   });
 
   if (platform) {

@@ -56,6 +56,8 @@ export interface StationSource {
   attribution: string;
   /** Whether this source can report free and busy chargers. */
   live: boolean;
+  /** True when every station from this source is made up. The app must say so on screen. */
+  pretend?: boolean;
   /** Anything a person should know about these results, or null. */
   notice: string | null;
   near(place: string | Position): Promise<Station[]>;

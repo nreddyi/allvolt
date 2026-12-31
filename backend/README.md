@@ -21,6 +21,18 @@ It has two sources of stations:
 
 Keep `.env` private. Do not paste the key into a chat or upload it to GitHub.
 
+## Try it without a key
+
+Set `PRETEND_GOOGLE=yes` in `.env` and start the server. The code that talks to Google then gets its answers from `src/mockGoogle.ts`, in Google's format. All stations and free counts are made up, every name starts with "Demo Charger", and the app shows a "Pretend Google Maps" label. A real key switches it off, and a production server ignores it.
+
+`npm run mock-google` runs the same thing as its own server on port 4100, for trying requests by hand:
+
+```
+curl -X POST http://localhost:4100/v1/places:searchText -H "X-Goog-Api-Key: any" -H "X-Goog-FieldMask: places.id,places.displayName,places.evChargeOptions" -H "Content-Type: application/json" -d '{"textQuery": "EV charging station near Hyderabad"}'
+```
+
+It covers station search, station details and routes. It does not draw maps, and its routes are straight lines. It follows Google's format as documented, but was not compared with real replies, so still test with a real key before launch.
+
 ## Cost control
 
 - A search near a place, or opening one station, makes 1 paid request. Each saved Google station makes 1 each time the Saved screen loads. A search between two places makes 2 to 5, depending on distance.

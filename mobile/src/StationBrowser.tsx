@@ -5,6 +5,7 @@ import { Badge } from "./art";
 import { applyFilters, bestMatch, type Filter, FILTERS } from "./logic";
 import { StationMap } from "./StationMap";
 import { useStore } from "./store";
+import { PretendMaps } from "./TestLabel";
 import { Text } from "./Text";
 import { color, gap } from "./theme";
 import type { Position, SearchResult, Station } from "./types";
@@ -25,6 +26,7 @@ export function StationBrowser({ data, title, me, start = "list", limit = 20, co
   const strip = { flexGrow: 0, marginHorizontal: -gap }, inner = { gap: 8, paddingHorizontal: gap };
   return (
     <>
+      {data.pretend && <PretendMaps />}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={strip} contentContainerStyle={inner}>
         <Chip label="All chargers" on={!on.length} onPress={() => setOn([])} />
         {FILTERS.filter(([k]) => (k !== "free" || data.live) && (k !== "fits" || vehicle)).map(([k, label]) => <Chip key={k} label={label} on={on.includes(k)} onPress={() => setOn(flip(on, k))} />)}

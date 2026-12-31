@@ -61,7 +61,7 @@ It prints a password once. Running it again gives a new one.
 
 ## Live charger status
 
-Without a Google key the app searches a saved list of about 1,900 real stations, which cannot say what is free right now. To turn on live status, follow [backend/README.md](backend/README.md).
+Without a Google key the app searches a saved list of about 1,900 real stations, which cannot say what is free right now. To turn on live status, follow [backend/README.md](backend/README.md). To try the same screens without a key, set `PRETEND_GOOGLE=yes`: the stations are then made up and labelled so.
 
 ## What works and what does not
 

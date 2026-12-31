@@ -8,6 +8,7 @@ import { after, test } from "node:test";
 import { createApp } from "../src/app.ts";
 import { DailyBudget } from "../src/budget.ts";
 import { decode, encode, km, split, type Point } from "../src/polyline.ts";
+import { mockGoogle } from "../src/mockGoogle.ts";
 import { GoogleSource } from "../src/sources/google.ts";
 import { SavedListSource } from "../src/sources/savedList.ts";
 
@@ -134,4 +135,38 @@ test("saved list: real places, honest about live status, no Google requests", as
   assert.ok(brand.length > 20 && brand.every((s) => s.kmAway === null && /zeon/i.test(`${s.name} ${s.operator}`)));
   assert.ok((await saved.between("12.97,77.59", "Kochi")).stations.length > 50);
   await assert.rejects(saved.near("Atlantis"), /does not know/);
+});
+
+test("pretend Google: works through the real Google code, and is never passed off as real", async () => {
+  let time = Date.parse("2026-12-31T09:00:00Z"), spent = 0;
+  const source = new GoogleSource({ key: "pretend", budget: { spend: (n) => { spent += n; } }, pretend: mockGoogle("data", saved, () => time) });
+  const app = await listen(createServer(createApp({ sources: [source, saved], budget: new DailyBudget(1, join(mkdtempSync(join(tmpdir(), "av-")), "u.json")), perMinute: 100 })));
+  const get = async (p: string) => (await fetch(app + p)).json() as Promise<any>;
+  const near = await get("/api/stations/near?place=Madhapur, Hyderabad");
+  assert.ok(near.stations.length >= 15);
+  assert.deepEqual([near.pretend, near.live, near.source], [true, true, "demo"]);
+  assert.doesNotMatch(near.attribution, /^Google/);
+  assert.ok(near.stations.every((s: any) => /^Demo Charger/.test(s.name) && s.source === "demo" && s.mapsUrl === null && s.position));
+  for (const s of near.stations) for (const c of s.connectors) assert.ok(c.free === null || (c.free >= 0 && c.free + c.outOfService <= c.total));
+  assert.ok(near.stations.some((s: any) => s.hasLiveStatus));
+
+  // The same station keeps its name and place while its free count moves.
+  const live = near.stations.filter((s: any) => s.hasLiveStatus), later = [];
+  time += 20 * 60_000;
+  for (const s of live) { const n = (await get(`/api/stations/demo/${s.id}`)).station; assert.deepEqual([n.name, n.position, n.connectors.map((c: any) => c.total)], [s.name, s.position, s.connectors.map((c: any) => c.total)]); later.push(n.connectors[0].free); }
+  assert.notDeepEqual(later, live.map((s: any) => s.connectors[0].free));
+
+  const trip = await get("/api/stations/between?from=Hyderabad&to=Bengaluru"), kms = trip.stations.map((s: any) => s.kmFromStart);
+  assert.ok(trip.stations.length > 30 && trip.distanceKm > 500 && trip.driveMinutes > 400 && trip.ends.length === 2);
+  assert.deepEqual(kms, [...kms].sort((a, b) => a - b));
+  assert.ok(kms.at(-1) > trip.distanceKm * 0.85 && trip.stations.every((s: any) => s.detourKm >= 0 && s.detourKm < 25));
+  const me = await get("/api/stations/near?lat=19.0760&lng=72.8777");
+  assert.ok(me.stations.length > 3 && me.stations[0].kmAway < 10);
+  assert.ok(me.stations.every((s: any) => s.position.lng > 72.75), "no stations in the sea");
+  assert.equal((await get("/api/stations/near?place=Atlantis")).stations.length, 0);
+  assert.equal((await get("/api/stations/demo/demo_1_1")).error, "no_station");
+  assert.ok(spent > 0);
+  const plain = mockGoogle("data", saved);
+  assert.equal((await plain("http://x/v1/places:searchText", { method: "POST", body: "{}" })).status, 403);
+  assert.equal((await plain("http://x/v1/places:searchText", { method: "POST", headers: { "X-Goog-Api-Key": "a" }, body: "{}" })).status, 400);
 });

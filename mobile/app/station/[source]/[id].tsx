@@ -7,6 +7,7 @@ import { Badge } from "../../../src/art";
 import { Bays } from "../../../src/Bays";
 import { ago, fits, status, topKw } from "../../../src/logic";
 import { useStore } from "../../../src/store";
+import { PretendMaps } from "../../../src/TestLabel";
 import { Text } from "../../../src/Text";
 import { color } from "../../../src/theme";
 import { Body, Button, Card, Credit, Facts, Heading, Loading, Problem, Screen, Title, toneColor } from "../../../src/ui";
@@ -32,6 +33,7 @@ export default function StationScreen() {
       {error && <Problem message={error} onRetry={reload} />}
       {x && st && (
         <>
+          {data!.pretend && <PretendMaps />}
           <View style={{ flexDirection: "row", gap: 12 }}>
             {x.operator && <Badge name={x.operator} size={46} />}
             <View style={{ flex: 1, gap: 4 }}><Title>{x.name}</Title><Body muted>{[x.operator, x.address].filter(Boolean).join(". ")}</Body></View>
@@ -43,7 +45,7 @@ export default function StationScreen() {
           })()}
           <Card>
             <Heading>Starting a charge here</Heading>
-            <Body muted>{x.operator ?? "This company"} does not let Allvolt start charges yet. Use the company's own app or the instructions on the charger.</Body>
+            <Body muted>{data!.pretend ? "This station is made up, so it cannot be started. You can try a pretend charge instead." : `${x.operator ?? "This company"} does not let Allvolt start charges yet. Use the company's own app or the instructions on the charger.`}</Body>
             {x.operator && <Button kind="second" icon="search" label={`Find the ${x.operator} app`} onPress={() => Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(`${x.operator} EV charging app`)}`)} />}
             <Button kind="second" icon="flash-outline" label="Try a pretend charge" onPress={() => router.dismissTo("/charging")} />
           </Card>
@@ -60,7 +62,7 @@ export default function StationScreen() {
             </Card>
           )}
           {url && <Button icon="navigate" label={x.source === "google" ? "Open in Google Maps" : "Directions in Google Maps"} onPress={() => Linking.openURL(url)} />}
-          {x.position && <Button kind="second" icon="restaurant-outline" label="Food and rest stops nearby" onPress={() => Linking.openURL(`https://www.google.com/maps/search/restaurants/@${x.position!.lat},${x.position!.lng},15z`)} />}
+          {x.position && !data!.pretend && <Button kind="second" icon="restaurant-outline" label="Food and rest stops nearby" onPress={() => Linking.openURL(`https://www.google.com/maps/search/restaurants/@${x.position!.lat},${x.position!.lng},15z`)} />}
           <Button kind="second" label="Check again" onPress={reload} />
           <Credit info={data} />
           {!!x.credits.length && <Body muted>Also from {x.credits.join(", ")}</Body>}

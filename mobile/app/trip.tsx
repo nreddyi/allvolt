@@ -7,6 +7,7 @@ import { Level } from "../src/Level";
 import { duration, planStops, RESERVE, topKw } from "../src/logic";
 import { StationBrowser } from "../src/StationBrowser";
 import { StationMap } from "../src/StationMap";
+import { PretendMaps } from "../src/TestLabel";
 import { useStore } from "../src/store";
 import { Text } from "../src/Text";
 import { color } from "../src/theme";
@@ -51,6 +52,7 @@ function Stops({ data, vehicle, battery, from, to }: { data: SearchResult; vehic
   const minutes = plan.stops.every((s) => s.minutes !== null) ? plan.stops.reduce((n, s) => n + s.minutes!, 0) : null;
   return (
     <>
+      {data.pretend && <PretendMaps />}
       {data.ends && <StationMap stations={plan.stops.map((s) => s.station)} stops={plan.stops.map((s) => s.station)} ends={data.ends} height={260} onPress={open} />}
       <Facts items={[[String(plan.stops.length), plan.stops.length === 1 ? "stop" : "stops"], [minutes === null ? "–" : duration(minutes), minutes === null ? "add battery size to see time" : "charging"], [`${plan.arrive}%`, "on arrival"]]} />
       <View>

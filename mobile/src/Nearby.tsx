@@ -31,7 +31,7 @@ export function Nearby({ compact }: { compact?: boolean }) {
     if (!ready) return;
     let on = true;
     setData(undefined);
-    api.health().then((h) => { if (on) { if (h.live) setAsk(true); else void byPlace(); } }, (e) => { if (on) setError(e.message); });
+    api.health().then((h) => { if (on) { if (h.live && !h.pretend) setAsk(true); else void byPlace(); } }, (e) => { if (on) setError(e.message); });
     return () => { on = false; turn.current++; };
   }, [ready, byPlace]);
   return (

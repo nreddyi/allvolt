@@ -91,7 +91,7 @@ export class SavedListSource implements StationSource {
   }
 
   /** "Madhapur, Hyderabad" tries Madhapur first, then Hyderabad. */
-  private locate(text: string): Point {
+  locate(text: string): Point {
     const at = asPosition(text);
     if (at) return [at.lat, at.lng];
     for (const part of text.split(",").map(norm).filter(Boolean)) {

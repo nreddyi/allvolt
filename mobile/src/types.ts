@@ -8,7 +8,7 @@ export interface Station {
   reportedPrice: string | null; lastChecked: string | null; temporarilyClosed: boolean;
   connectors: Connector[]; hasLiveStatus: boolean; kmFromStart: number | null; detourKm: number | null; credits: string[];
 }
-export interface SourceInfo { source: string; live: boolean; attribution: string; notice: string | null; fetchedAt: string }
+export interface SourceInfo { source: string; live: boolean; pretend: boolean; attribution: string; notice: string | null; fetchedAt: string }
 export interface SearchResult extends SourceInfo { stations: Station[]; distanceKm?: number; driveMinutes?: number | null; ends?: [Position, Position] | null }
 
 export interface ChargeConnector { id: string; label: string; type: string; kw: number; status: "free" | "busy" | "broken"; paisePerKwh: number; inUse?: { battery: number | null; minutesLeft: number | null } }

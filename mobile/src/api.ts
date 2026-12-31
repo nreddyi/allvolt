@@ -61,7 +61,7 @@ async function mine<T>(path: string, method = "GET", body?: object): Promise<T> 
 }
 
 export const api = {
-  health: () => get<{ live: boolean }>("/api/health"),
+  health: () => get<{ live: boolean; pretend: boolean }>("/api/health"),
   networks: () => get<{ networks: Network[] }>("/api/charging/networks"),
   quote: (network: string, station: string, connector: string, holdPaise: number) =>
     get<Quote>("/api/charging/quote", { network, station, connector, holdPaise: String(holdPaise) }),

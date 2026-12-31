@@ -1,5 +1,5 @@
 import type { DailyBudget } from "../budget.ts";
-import { decode, encode, split } from "../polyline.ts";
+import { decode, encode, km, split } from "../polyline.ts";
 import { AppError, asPosition, type Connector, type Position, type RouteResult, type Station, type StationSource } from "../types.ts";
 
 const TYPES: Record<string, string> = {
@@ -14,13 +14,14 @@ const TYPES: Record<string, string> = {
 };
 
 // Ask only for what the app shows. The charger field decides the price of the request.
-const PLACE_FIELDS = ["id", "displayName", "formattedAddress", "googleMapsUri", "businessStatus", "attributions", "evChargeOptions"];
+const PLACE_FIELDS = ["id", "displayName", "formattedAddress", "location", "googleMapsUri", "businessStatus", "attributions", "evChargeOptions"];
 const FIELDS = PLACE_FIELDS.map((f) => `places.${f}`).join(",");
 
 interface GooglePlace {
   id: string;
   displayName?: { text?: string };
   formattedAddress?: string;
+  location?: { latitude: number; longitude: number };
   googleMapsUri?: string;
   businessStatus?: string;
   attributions?: { provider?: string }[];
@@ -37,7 +38,9 @@ interface RouteReply { routes?: { distanceMeters?: number; duration?: string; po
 
 export interface GoogleOptions {
   key: string;
-  budget: DailyBudget;
+  budget: Pick<DailyBudget, "spend">;
+  /** Answers in place of Google, with made-up stations. See mockGoogle.ts. */
+  pretend?: (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
   /** Only the tests change these. */
   placesUrl?: string;
   routesUrl?: string;
@@ -48,12 +51,19 @@ export interface GoogleOptions {
  * Google's terms do not allow its results to be stored, so nothing here is cached.
  */
 export class GoogleSource implements StationSource {
-  id = "google";
-  attribution = "Google Maps";
+  id: string;
+  attribution: string;
   live = true;
-  notice = null;
+  pretend: boolean;
+  notice: string | null;
 
-  constructor(private o: GoogleOptions) {}
+  constructor(private o: GoogleOptions) {
+    this.pretend = !!o.pretend;
+    this.id = o.pretend ? "demo" : "google";
+    // Made-up stations are never credited to Google.
+    this.attribution = o.pretend ? "a pretend Google Maps, made for testing" : "Google Maps";
+    this.notice = o.pretend ? "These stations are made up. Do not drive to them." : null;
+  }
 
   async near(place: string | Position): Promise<Station[]> {
     this.o.budget.spend(1);
@@ -67,7 +77,10 @@ export class GoogleSource implements StationSource {
           },
       FIELDS,
     );
-    return (r.places ?? []).filter(isOpen).map((p) => toStation(p));
+    return (r.places ?? []).filter(isOpen).map((p) => ({
+      ...this.station(p),
+      kmAway: typeof place !== "string" && p.location ? round(km([place.lat, place.lng], [p.location.latitude, p.location.longitude]) * 1.2) : null,
+    }));
   }
 
   async byId(id: string): Promise<Station | null> {
@@ -75,7 +88,7 @@ export class GoogleSource implements StationSource {
     this.o.budget.spend(1);
     try {
       const p = await this.call<GooglePlace>(`${this.o.placesUrl ?? "https://places.googleapis.com"}/v1/places/${id}`, null, PLACE_FIELDS.join(","));
-      return isOpen(p) ? toStation(p) : null;
+      return isOpen(p) ? this.station(p) : null;
     } catch (e) {
       if (e instanceof AppError && e.code === "bad_place") return null;
       throw e;
@@ -104,7 +117,7 @@ export class GoogleSource implements StationSource {
       );
       return (r.places ?? []).map((p, i) => {
         const [a, b] = r.routingSummaries?.[i]?.legs ?? [];
-        const s = toStation(p);
+        const s = this.station(p);
         if (a?.distanceMeters !== undefined) {
           s.kmFromStart = round(piece.startShare * distanceKm + a.distanceMeters / 1000);
           if (b?.distanceMeters !== undefined) {
@@ -121,7 +134,13 @@ export class GoogleSource implements StationSource {
       if (isOpen(p) && (!old || (s.detourKm ?? Infinity) < (old.detourKm ?? Infinity))) byId.set(s.id, s);
     }
     const stations = [...byId.values()].sort((x, y) => (x.kmFromStart ?? Infinity) - (y.kmFromStart ?? Infinity));
-    return { distanceKm: round(distanceKm), driveMinutes: Math.round(parseInt(route.duration ?? "0", 10) / 60), stations, ends: null };
+    const points = decode(line), end = ([lat, lng]: [number, number]) => ({ lat, lng });
+    return { distanceKm: round(distanceKm), driveMinutes: Math.round(parseInt(route.duration ?? "0", 10) / 60), stations, ends: this.pretend ? [end(points[0]!), end(points.at(-1)!)] : null };
+  }
+
+  /** Google's own positions may only be drawn on a Google map, so they stay here. Made-up ones may be drawn on ours. */
+  private station(p: GooglePlace): Station {
+    return { ...toStation(p), source: this.id, position: this.pretend && p.location ? { lat: p.location.latitude, lng: p.location.longitude } : null };
   }
 
   private search(body: object, fields: string): Promise<SearchReply> {
@@ -135,7 +154,7 @@ export class GoogleSource implements StationSource {
   private async call<T>(url: string, body: object | null, fields: string): Promise<T> {
     let res: Response;
     try {
-      res = await fetch(url, {
+      res = await (this.o.pretend ?? fetch)(url, {
         method: body ? "POST" : "GET",
         headers: { "Content-Type": "application/json", "X-Goog-Api-Key": this.o.key, "X-Goog-FieldMask": fields },
         ...(body && { body: JSON.stringify(body) }),

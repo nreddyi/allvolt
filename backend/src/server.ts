@@ -5,6 +5,7 @@ import { createApp } from "./app.ts";
 import { DailyBudget } from "./budget.ts";
 import { TestNetwork, TestPayments } from "./charging/testNetwork.ts";
 import { openDb } from "./db.ts";
+import { mockGoogle } from "./mockGoogle.ts";
 import { makeFetcher } from "./ocpi/safeFetch.ts";
 import { buildPlatform } from "./platform.ts";
 import { newToken, Secrets } from "./security.ts";
@@ -59,8 +60,13 @@ const saved = new SavedListSource(root("data"));
 // ALLOW_PHONE=yes lets devices on the same Wi-Fi reach the server, which the app on a phone needs.
 const host = /^(yes|true|1)$/i.test(process.env.ALLOW_PHONE?.trim() ?? "") ? "0.0.0.0" : "127.0.0.1";
 
+// A real key always wins. Made-up stations are never shown by a public server.
+const wantsPretend = /^(yes|true|1)$/i.test(process.env.PRETEND_GOOGLE?.trim() ?? ""), pretend = wantsPretend && !key && !production;
+if (wantsPretend && !pretend) console.warn(`PRETEND_GOOGLE is ignored, because ${key ? "a real Google key is set" : "this is a production server"}.`);
+const live = key ? new GoogleSource({ key, budget }) : pretend ? new GoogleSource({ key: "pretend", budget: { spend() {} }, pretend: mockGoogle(root("data"), saved) }) : null;
+
 const server = createApp({
-  sources: key ? [new GoogleSource({ key, budget }), saved] : [saved],
+  sources: live ? [live, saved] : [saved],
   budget,
   platform,
   consoleDir: root("web"),
@@ -72,7 +78,7 @@ server.on("listening", () => {
   console.log(`\nAllvolt backend is running on port ${port}. Console: http://localhost:${port}/console  Prototype: http://localhost:${port}`);
   if (host === "0.0.0.0") console.log("Devices on your Wi-Fi can reach it. Use this only on a network you trust.");
   if (useTest) console.log("Test charging network is on. No electricity or money is involved.");
-  console.log(key ? `Live search is on. ${budget.left} Google requests left today.\n` : "No Google key in .env yet, so searches use the saved station list.\n");
+  console.log(key ? `Live search is on. ${budget.left} Google requests left today.\n` : pretend ? "Pretend Google Maps is on. All stations are made up.\n" : "No Google key in .env yet, so searches use the saved station list.\n");
 });
 server.on("error", (e: NodeJS.ErrnoException) => {
   console.error(e.code === "EADDRINUSE" ? `Port ${port} is already in use. Set another PORT in .env.` : e.message);
