@@ -99,7 +99,7 @@ export function StationArt({ wide }: { wide?: boolean }) {
 export function BannerArt() {
   const id = useIds();
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 360 150" preserveAspectRatio="xMaxYMid slice" aria-hidden style={{ position: "absolute" }}>
+    <Svg width="100%" height="100%" viewBox="0 0 360 150" preserveAspectRatio="xMaxYMid slice" aria-hidden style={{ position: "absolute", top: 0, left: 0 }}>
       <Defs><Fade id={id("g")} stops={["#04420B", "#07700F", "#0C9A1C"]} flat /><Fade id={id("p")} stops={["#2A3632", "#0C1312"]} /></Defs>
       <Rect width={360} height={150} fill={`url(#${id("g")})`} /><Circle cx={306} cy={52} r={74} fill="#5BE06A" opacity={0.18} /><Circle cx={306} cy={52} r={44} fill="#8CFF9A" opacity={0.2} />
       <Path d="M360 150c-6-26-22-34-42-40" fill="none" stroke="#0C1312" strokeWidth={13} strokeLinecap="round" />
