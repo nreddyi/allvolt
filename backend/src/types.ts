@@ -13,8 +13,11 @@ export interface Station {
   source: string;
   id: string;
   name: string;
+  operator: string | null;
   address: string;
   mapsUrl: string | null;
+  /** Only from sources that allow their stations on our own map. Google does not. */
+  position: Position | null;
   /** Price as people reported it. Not a tariff to charge money against. */
   reportedPrice: string | null;
   /** When somebody last checked that this station exists (YYYY-MM-DD). */
@@ -23,9 +26,16 @@ export interface Station {
   connectors: Connector[];
   /** True only when the source gave a free count for at least one connector. */
   hasLiveStatus: boolean;
+  /** Set only for searches near a place. */
+  kmAway: number | null;
   /** Set only for route searches. */
   kmFromStart: number | null;
   detourKm: number | null;
+  /** Out of 5, and from how many people. */
+  rating: number | null;
+  reviews: number | null;
+  /** null means the source did not say. */
+  facilities: { open24: boolean | null; parking: boolean | null; restroom: boolean | null };
   /** Other data providers that must be credited beside this station. */
   credits: string[];
 }
@@ -37,6 +47,8 @@ export interface RouteResult {
   /** null when the source cannot work out a driving time. */
   driveMinutes: number | null;
   stations: Station[];
+  /** Start and end, for drawing. null when the source may not be drawn on our map. */
+  ends: [Position, Position] | null;
 }
 
 /**
@@ -49,12 +61,20 @@ export interface StationSource {
   attribution: string;
   /** Whether this source can report free and busy chargers. */
   live: boolean;
+  /** True when every station from this source is made up. The app must say so on screen. */
+  pretend?: boolean;
   /** Anything a person should know about these results, or null. */
   notice: string | null;
   near(place: string | Position): Promise<Station[]>;
   between(from: string, to: string): Promise<RouteResult>;
   /** null when there is no such station. */
   byId(id: string): Promise<Station | null>;
+}
+
+/** "17.44,78.38", as the app sends the phone's own position. */
+export function asPosition(text: string): Position | null {
+  const m = text.trim().match(/^(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)$/), p = m && { lat: Number(m[1]), lng: Number(m[2]) };
+  return p && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 ? p : null;
 }
 
 /** An error whose message is safe to show to a person using the app. */

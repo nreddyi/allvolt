@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "tsx src/server.ts",
     "dev": "tsx watch src/server.ts",
     "check": "tsc --noEmit",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "admin": "tsx src/server.ts admin",
+    "mock-operator": "tsx src/mockOperator.ts",
+    "mock-google": "tsx src/mockGoogleServer.ts"
   },
   "dependencies": {
     "express": "^5.3.0"
