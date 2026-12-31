@@ -35,7 +35,7 @@ export function StationBrowser({ data, title, me, start = "list", limit = 20, co
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={strip} contentContainerStyle={inner}>
           {top.map((n) => (
             <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: ops.includes(n) }} onPress={() => setOps(flip(ops, n))}
-              style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingLeft: 7, paddingRight: 13, borderRadius: 10, borderWidth: 1, borderColor: ops.includes(n) ? color.ink : color.line, backgroundColor: ops.includes(n) ? color.green : color.bg }}>
+              style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingLeft: 7, paddingRight: 13, borderRadius: 10, borderWidth: 1, borderColor: ops.includes(n) ? color.green : color.line, backgroundColor: ops.includes(n) ? color.mint : color.bg }}>
               <Badge name={n} size={28} /><Text style={{ fontSize: 14, color: color.ink }}>{n}</Text>
             </Pressable>
           ))}
@@ -43,7 +43,7 @@ export function StationBrowser({ data, title, me, start = "list", limit = 20, co
       )}
       {drawable && !compact && <Segments<"map" | "list"> items={[["map", "Map"], ["list", "List"]]} value={view} onChange={setView} />}
       <Body><Text style={{ fontWeight: "700" }}>{list.length} station{list.length === 1 ? "" : "s"}</Text> {title}</Body>
-      {drawable && (view === "map" || compact) && <StationMap stations={list} ends={data.ends} me={me} height={compact ? 240 : 430} onPress={open} />}
+      {drawable && (view === "map" || compact) && <StationMap pretend={data.pretend} stations={list} ends={data.ends} me={me} height={compact ? 240 : 430} onPress={open} />}
       {!drawable && data.live && !compact && <Body muted>Google's stations may only be drawn on a Google map, so they are shown as a list.</Body>}
       {!list.length && <Body muted>{on.length || ops.length ? "No stations match. Remove a filter." : "No charging stations were found here."}</Body>}
       {(view === "list" || compact || !drawable) && (

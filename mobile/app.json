@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Allvolt",
+    "name": "EV ONE",
     "slug": "allvolt",
     "scheme": "allvolt",
     "version": "0.1.0",
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.allvolt.app",
       "adaptiveIcon": {
-        "backgroundColor": "#2DF08C",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
@@ -29,7 +29,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allvolt uses your location to find chargers near you."
+          "locationWhenInUsePermission": "EV ONE uses your location to find chargers near you."
         }
       ]
     ]

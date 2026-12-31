@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { type CodeSender, Drivers, StaffAccounts } from "./accounts.ts";
+import { Bookings } from "./charging/bookings.ts";
 import { Sessions } from "./charging/sessions.ts";
 import type { ChargingNetwork, Payments } from "./charging/types.ts";
 import { Registry } from "./ocpi/registry.ts";
@@ -17,7 +18,8 @@ export interface PlatformOptions {
 /** Everything behind the charging, account and console addresses, put together once for the server and the tests. */
 export function buildPlatform(o: PlatformOptions) {
   const store = new OcpiStore(o.db, o.now), registry = new Registry({ ...o, store });
-  const sessions = new Sessions({ db: o.db, payments: o.payments, networks: () => registry.visible(), network: (id) => registry.find(id), now: o.now, replyMs: o.replyMs, giveUpMs: o.giveUpMs });
-  return { db: o.db, publicUrl: o.publicUrl, store, registry, sessions, drivers: new Drivers(o.db, o.secrets, o.sender, o.now), staff: new StaffAccounts(o.db, o.now), support: new Support(o.db, o.now) };
+  const sessions: Sessions = new Sessions({ bookings: () => bookings, db: o.db, payments: o.payments, networks: () => registry.visible(), network: (id) => registry.find(id), now: o.now, replyMs: o.replyMs, giveUpMs: o.giveUpMs });
+  const bookings: Bookings = new Bookings(o.db, (n, s, c) => sessions.find(n, s, c), o.now);
+  return { bookings, db: o.db, publicUrl: o.publicUrl, store, registry, sessions, drivers: new Drivers(o.db, o.secrets, o.sender, o.now), staff: new StaffAccounts(o.db, o.now), support: new Support(o.db, o.now) };
 }
 export type Platform = ReturnType<typeof buildPlatform>;

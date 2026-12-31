@@ -45,8 +45,15 @@ if (production && !publicUrl.startsWith("https://")) throw new Error("Set PUBLIC
 // The pretend network is never on by accident on a public server.
 const testSetting = process.env.TEST_NETWORK?.trim().toLowerCase();
 const useTest = testSetting ? testSetting === "yes" : !production;
+const saved = new SavedListSource(root("data"));
+// A real key always wins. Made-up stations are never shown by a public server.
+const wantsPretend = /^(yes|true|1)$/i.test(process.env.PRETEND_GOOGLE?.trim() ?? ""), pretend = wantsPretend && !key && !production;
+if (wantsPretend && !pretend) console.warn(`PRETEND_GOOGLE is ignored, because ${key ? "a real Google key is set" : "this is a production server"}.`);
+const mock = pretend ? mockGoogle(root("data"), saved) : null;
+const live = key ? new GoogleSource({ key, budget }) : mock ? new GoogleSource({ key: "pretend", budget: { spend() {} }, pretend: mock }) : null;
+
 const platform = buildPlatform({
-  db, publicUrl, payments: new TestPayments(db), testNetwork: useTest ? new TestNetwork(db, whole("TEST_SPEED", 60)) : null,
+  db, publicUrl, payments: new TestPayments(db), testNetwork: useTest ? new TestNetwork(db, whole("TEST_SPEED", 60), Date.now, mock?.station) : null,
   secrets: Secrets.load(process.env.APP_SECRET?.trim(), root("secret.key"), production),
   fetcher: makeFetcher({ allowThisComputer: !production }),
   // Codes appear in this window until an SMS company is connected.
@@ -56,14 +63,8 @@ const { sessions } = platform;
 // Rounds may overlap, so one slow network cannot hold up the others. A charge is never worked on twice at once.
 setInterval(() => void sessions.tick().catch((e) => console.error("Tick:", e)), 1000);
 
-const saved = new SavedListSource(root("data"));
 // ALLOW_PHONE=yes lets devices on the same Wi-Fi reach the server, which the app on a phone needs.
 const host = /^(yes|true|1)$/i.test(process.env.ALLOW_PHONE?.trim() ?? "") ? "0.0.0.0" : "127.0.0.1";
-
-// A real key always wins. Made-up stations are never shown by a public server.
-const wantsPretend = /^(yes|true|1)$/i.test(process.env.PRETEND_GOOGLE?.trim() ?? ""), pretend = wantsPretend && !key && !production;
-if (wantsPretend && !pretend) console.warn(`PRETEND_GOOGLE is ignored, because ${key ? "a real Google key is set" : "this is a production server"}.`);
-const live = key ? new GoogleSource({ key, budget }) : pretend ? new GoogleSource({ key: "pretend", budget: { spend() {} }, pretend: mockGoogle(root("data"), saved) }) : null;
 
 const server = createApp({
   sources: live ? [live, saved] : [saved],

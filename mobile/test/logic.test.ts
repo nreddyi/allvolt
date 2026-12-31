@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFilters, batteryOnArrival, bestMatch, chargeMinutes, fits, paiseFor, planStops, reportedRate, rupees, status, totals } from "../src/logic.ts";
+import { applyFilters, batteryOnArrival, bestMatch, chargeMinutes, comparePrices, fits, freeOf, kwText, minutesLeft, paiseFor, planStops, reportedRate, rupees, status, totals, within } from "../src/logic.ts";
 import type { Connector, Session, Station, Vehicle } from "../src/types.ts";
 
 const now = Date.parse("2026-12-30T10:00:00Z");
 const con = (x: Partial<Connector> = {}): Connector => ({ type: "CCS2", maxKw: 60, total: 4, free: null, outOfService: null, updatedAt: null, ...x });
 const st = (connectors: Connector[], x: Partial<Station> = {}): Station => ({
   source: "google", id: "1", name: "A", operator: null, position: null, kmAway: null, address: "", mapsUrl: null, reportedPrice: null, lastChecked: null, temporarilyClosed: false,
-  connectors, hasLiveStatus: false, kmFromStart: null, detourKm: null, credits: [], ...x,
+  connectors, hasLiveStatus: false, kmFromStart: null, detourKm: null, credits: [], rating: null, reviews: null, facilities: { open24: null, parking: null, restroom: null }, ...x,
 });
 const car: Vehicle = { id: "v", name: "Car", rangeKm: 300, connectors: ["CCS2"], batteryKwh: 45, dcKw: 60, acKw: 7.2 };
 
@@ -71,4 +71,21 @@ test("best match weighs distance, speed, price and fit", () => {
 test("reported prices are used only when clear", () => {
   const r = (reportedPrice: string | null) => reportedRate(st([], { reportedPrice }));
   assert.deepEqual([r("Rs 17.99/Kw"), r("19/kWh"), r("DC 240Kw @ Rs 17.99/Kw"), r("FREE"), r("500"), r(null)], [17.99, 19, null, null, null, null]);
+});
+test("price comparison keeps each network's cheapest station with a clear price", () => {
+  const s = (id: string, operator: string, reportedPrice: string | null, x: Partial<Station> = {}) => st([con()], { id, operator, reportedPrice, ...x });
+  const r = comparePrices([s("1", "A", "18/kWh"), s("2", "A", "16.5/kWh"), s("3", "B", "15/kWh"), s("4", "C", null), s("5", "D", "12/kWh", { temporarilyClosed: true })]);
+  assert.deepEqual(r.map((x) => [x.station.id, x.rate]), [["3", 15], ["2", 16.5]]);
+});
+test("availability and power are only shown when known", () => {
+  assert.equal(freeOf(st([con()])), null);
+  assert.deepEqual(freeOf(st([con({ free: 2 }), con({ total: 9 })])), { free: 2, total: 4 });
+  assert.deepEqual([kwText(st([con({ maxKw: 120 }), con(), con({ type: "Type 2", maxKw: 22 })])), kwText(st([con({ type: "Type 2", maxKw: 7.4 })])), kwText(st([con({ maxKw: null })]))], ["DC 60-120 kW", "AC 7.4 kW", null]);
+});
+test("history filters go by calendar month, and time left follows the real speed", () => {
+  const at = (createdAt: string) => ({ createdAt }) as Session, d = new Date(2026, 11, 31), l = [at(new Date(2026, 11, 2).toISOString()), at(new Date(2026, 9, 1).toISOString()), at(new Date(2026, 8, 30).toISOString())];
+  assert.deepEqual([within(l, "all", d).length, within(l, "month", d).length, within(l, "three", d).length], [3, 1, 2]);
+  const s = { startedAt: new Date(0).toISOString(), wh: 5000, paisePerKwh: 1900, gstPercent: 18, holdPaise: 22_420 } as Session;
+  assert.equal(minutesLeft(s, 600_000), 10);
+  assert.equal(minutesLeft({ ...s, wh: 0 }, 600_000), null);
 });

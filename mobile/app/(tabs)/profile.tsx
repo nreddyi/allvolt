@@ -4,19 +4,21 @@ import { View } from "react-native";
 import { api } from "../../src/api";
 import { useStore } from "../../src/store";
 import type { Me } from "../../src/types";
-import { Body, Button, Card, Heading, MenuRow, Problem, Screen, Title } from "../../src/ui";
+import { Body, Button, Card, Field, Heading, MenuRow, Problem, Screen, Title } from "../../src/ui";
 import { useNotices } from "../../src/useNotices";
 
 export default function Profile() {
-  const router = useRouter(), { vehicle, favourites } = useStore(), { unread } = useNotices();
+  const router = useRouter(), { name, setName, vehicle, favourites } = useStore(), { unread } = useNotices();
   return (
     <Screen top>
       <Title>Profile</Title>
+      <Field label="Your name, shown on the home screen" value={name} onChangeText={setName} placeholder="Add your name" autoComplete="name" maxLength={40} />
       <Account />
       <View>
         <MenuRow icon="car-sport-outline" label="EV garage" note={vehicle?.name} onPress={() => router.push("/garage")} />
         <MenuRow icon="heart-outline" label="Saved stations" note={favourites.length ? String(favourites.length) : undefined} onPress={() => router.push("/saved")} />
-        <MenuRow icon="swap-vertical-outline" label="Chargers on the way" onPress={() => router.push("/")} />
+        <MenuRow icon="swap-vertical-outline" label="Trip Planner" onPress={() => router.push("/trip")} />
+        <MenuRow icon="pricetags-outline" label="Price Comparison" onPress={() => router.push("/compare")} />
         <MenuRow icon="list-outline" label="Charging history" onPress={() => router.push("/activity")} />
         <MenuRow icon="notifications-outline" label="Notifications" note={unread ? "New" : undefined} onPress={() => router.push("/notifications")} />
         <MenuRow icon="help-circle-outline" label="Help and support" onPress={() => router.push("/help")} />

@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../src/api";
 import { Badge, Car } from "../../src/art";
+import { BookingCards } from "../../src/BookingCards";
 import { kwh, rupees } from "../../src/logic";
 import { useStore } from "../../src/store";
 import { TestLabel } from "../../src/TestLabel";
@@ -29,14 +30,15 @@ export default function Charging() {
   return (
     <Screen top>
       <Title>{a ? "Charging now" : "Start a charge"}</Title>
+      {!a && <BookingCards />}
       {a ? (
         <View style={s.active}>
           <Text style={{ fontSize: 40, fontWeight: "700", letterSpacing: -2, color: color.ink }}>{a.battery !== null ? `${a.battery}%` : `${kwh(a.wh)} kWh`}</Text>
           <Body>{a.stationName}. {rupees(a.totalPaise)} so far</Body>
           <Button label="Open" onPress={() => router.push({ pathname: "/session/[id]", params: { id: a.id } })} />
         </View>
-      ) : <Car level={battery} id="idle" />}
-      {!a && <Body muted>{vehicle ? `${vehicle.name} at ${battery}%. ` : ""}Choose a station below, or type the number on the charger.</Body>}
+      ) : <Car level={battery} />}
+      {!a && <Body muted>{vehicle ? `${vehicle.name} at ${battery}%. ` : ""}Pick a station on the map, or type the number on the charger.</Body>}
       {!data && !error && <Loading label="Loading" />}
       {!!error && <Problem message={error} onRetry={again} />}
       {!a && data && (typing ? (
@@ -46,6 +48,7 @@ export default function Charging() {
           <Button label="Find charger" onPress={find} disabled={!code.trim()} />
         </Card>
       ) : <Button kind="second" icon="keypad-outline" label="Enter charger number" onPress={() => setTyping(true)} />)}
+      {!a && <Button icon="location-outline" label="Find a station" onPress={() => router.push("/explore")} />}
       {data && !data.networks.length && <Card><Heading>No networks yet</Heading><Body>Find a charger in Explore and start it with that network's own app.</Body></Card>}
       {data?.networks.map((n) => (
         <View key={n.id} style={{ gap: 12 }}>
@@ -72,7 +75,7 @@ export default function Charging() {
   );
 }
 const s = StyleSheet.create({
-  active: { backgroundColor: color.green, borderRadius: 18, padding: 18, gap: 8 },
+  active: { backgroundColor: color.mint, borderRadius: 18, padding: 18, gap: 8 },
   row: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line },
   name: { fontSize: 16, fontWeight: "700", color: color.ink },
 });

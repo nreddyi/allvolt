@@ -14,10 +14,9 @@ export function FreeWatcher() {
     if (!keys) return;
     let live = true;
     const look = async () => {
-      const r = await api.networks().catch(() => null);
-      if (!live || !r) return;
       for (const key of keys.split("|")) {
-        const [n, s, c] = key.split("/").map(decodeURIComponent), st = r.networks.find((x) => x.id === n)?.stations.find((x) => x.id === s), k = st?.connectors.find((x) => x.id === c);
+        const [n, s, c] = key.split("/").map(decodeURIComponent) as [string, string, string], st = (await api.chargeStation(n, s).catch(() => null))?.station, k = st?.connectors.find((x) => x.id === c);
+        if (!live) return;
         if (st && k?.status === "free") {
           watch(key, false);
           const text = `${st.name}, ${k.label} is free now.`;

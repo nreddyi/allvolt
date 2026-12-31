@@ -37,7 +37,7 @@ const PAGES = {
     home: ["Overview", async () => {
       const o = await api("/operator"), c = o.connection, done = [!!c, !!c?.result?.ok, o.hasInboundToken, o.status === "sandbox" || o.status === "live"];
       return html`<h1>${o.name}</h1><div class="stats">${stat(STATUS[o.status][0], "Status", done[3])}${stat(o.active, "Charging now")}${stat(o.totals.charges, "Finished charges")}${stat(kwh(o.totals.wh), "Energy")}${stat(rs(o.totals.energy), "Energy price")}</div>
-      <section><h2>Getting connected</h2><ol class="steps">${["Save your OCPI address and token", "Pass the connection check", "Make a token so your system can send us updates", "Allvolt approves you for testing"].map((t, i) => html`<li class="${done[i] ? "good" : ""}">${t}${done[i] ? ": done" : ""}</li>`)}</ol></section>
+      <section><h2>Getting connected</h2><ol class="steps">${["Save your OCPI address and token", "Pass the connection check", "Make a token so your system can send us updates", "EV ONE approves you for testing"].map((t, i) => html`<li class="${done[i] ? "good" : ""}">${t}${done[i] ? ": done" : ""}</li>`)}</ol></section>
       <p class="mut">Commission: ${pct(o.commissionBp)} of the energy price.</p>`;
     }],
     connection: ["Connection", async () => {
@@ -80,15 +80,15 @@ const PAGES = {
     log: ["Activity log", async () => html`<h1>Activity log</h1>${table(["When", "Who", "What", "Details"], (await api("/admin/audit")).audit.map((a) => html`<tr><td>${when(a.at)}</td><td>${a.email}</td><td>${a.action}</td><td>${[a.target, a.detail].filter(Boolean).join(". ")}</td></tr>`), "Nothing yet.")}`],
   },
 };
-const signIn = html`<h1>Allvolt console</h1><div class="split"><section><h2>Sign in</h2><form data-form="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn">Sign in</button></form></section>
+const signIn = html`<h1>EV ONE console</h1><div class="split"><section><h2>Sign in</h2><form data-form="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn">Sign in</button></form></section>
 <section><h2>Register your charging network</h2><form data-form="register"><label>Company name<input name="company" required minlength="2" maxlength="80" autocomplete="organization"></label><label>Mobile number<input name="phone" type="tel" required autocomplete="tel"></label><label>Work email<input name="email" type="email" required autocomplete="email"></label><label>Password, at least 12 characters<input name="password" type="password" required minlength="12" autocomplete="new-password"></label><button class="btn">Register</button></form></section></div>`;
 
 let turn = 0;
 async function show() {
   const mine = ++turn, pages = me && PAGES[me.role], name = location.hash.slice(1), page = pages && (Object.hasOwn(pages, name) ? name : "home");
-  $("#top").innerHTML = esc(html`<b>Allvolt</b>${pages ? Object.entries(pages).map(([k, [t]]) => html`<a href="#${k}" ${k === page ? new Html('aria-current="page"') : ""}>${t}</a>`) : ""}${me ? html`<button class="end" data-do="logout">Sign out</button>` : ""}`);
+  $("#top").innerHTML = esc(html`<b>EV ONE</b>${pages ? Object.entries(pages).map(([k, [t]]) => html`<a href="#${k}" ${k === page ? new Html('aria-current="page"') : ""}>${t}</a>`) : ""}${me ? html`<button class="end" data-do="logout">Sign out</button>` : ""}`);
   let body;
-  try { body = me ? await pages[page][1]() : signIn; } catch (e) { body = html`<h1>${pages?.[page]?.[0] ?? "Allvolt console"}</h1><p class="bad">${e.message}</p>`; }
+  try { body = me ? await pages[page][1]() : signIn; } catch (e) { body = html`<h1>${pages?.[page]?.[0] ?? "EV ONE console"}</h1><p class="bad">${e.message}</p>`; }
   if (mine === turn) $("#main").innerHTML = esc(body);
 }
 const enter = async () => { me = await api("/me").catch(() => null); await show(); };

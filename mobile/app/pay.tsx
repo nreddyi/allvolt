@@ -1,27 +1,28 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { api, ApiError } from "../src/api";
 import { Badge } from "../src/art";
-import { kwh, rupees } from "../src/logic";
+import { isAc, kwh, rupees } from "../src/logic";
 import { TestLabel } from "../src/TestLabel";
 import { Text } from "../src/Text";
-import { color } from "../src/theme";
-import { Body, Button, Card, Heading, type IconName, Loading, Problem, Row, Screen } from "../src/ui";
+import { color, lift } from "../src/theme";
+import { Body, Button, Card, Heading, type IconName, Loading, Problem, Radio, Row, Screen } from "../src/ui";
 import { useLoad } from "../src/useLoad";
 
-const LATER: [IconName, string][] = [["phone-portrait-outline", "UPI"], ["card-outline", "Credit or debit card"], ["business-outline", "Net banking"]];
+/** Shown so the screen can be tried. On the test network every choice does the same: nothing is taken. */
+const WAYS: [IconName, string, string][] = [["phone-portrait-outline", "UPI", "GPay, PhonePe, Paytm"], ["card-outline", "Credit / Debit Card", ""], ["business-outline", "Net Banking", ""]];
 
 export default function Pay() {
   const p = useLocalSearchParams<{ network: string; station: string; connector: string; hold: string }>(), router = useRouter(), hold = Number(p.hold);
   const { data, error, loading, reload } = useLoad(useCallback(async () => {
-    const [n, q] = await Promise.all([api.networks(), api.quote(p.network, p.station, p.connector, Number(p.hold))]);
-    const net = n.networks.find((x) => x.id === p.network), st = net?.stations.find((x) => x.id === p.station), c = st?.connectors.find((x) => x.id === p.connector);
-    if (!net || !st || !c) throw new Error("This charger is not available right now.");
-    return { net, st, c, q };
+    const [n, q] = await Promise.all([api.chargeStation(p.network, p.station), api.quote(p.network, p.station, p.connector, Number(p.hold))]);
+    const c = n.station.connectors.find((x) => x.id === p.connector);
+    if (!c) throw new Error("This charger is not available right now.");
+    return { net: n.network, st: n.station, c, q };
   }, [p.network, p.station, p.connector, p.hold]));
-  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [signIn, setSignIn] = useState(false);
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [signIn, setSignIn] = useState(false), [way, setWay] = useState("UPI"), [more, setMore] = useState(false);
   // The same id is sent again after a lost answer, so a second tap cannot start a second charge.
   const attempt = useRef<string | null>(null);
   const start = async () => {
@@ -45,26 +46,28 @@ export default function Pay() {
     <Screen footer={<>
       {!!problem && <Problem message={problem} />}
       {signIn && <Button kind="second" label="Sign in" onPress={() => router.push("/signin")} />}
-      <Button label={busy ? "Starting…" : net.test ? "Start test charge" : `Hold ${rupees(hold)} and start`} disabled={busy} onPress={start} />
+      <Button icon="shield-checkmark-outline" label={busy ? "Starting…" : `Pay ${rupees(hold)}${net.test ? " (test)" : ""}`} disabled={busy} onPress={start} />
+      <Text style={{ fontSize: 13, textAlign: "center", color: color.muted }}>{net.test ? "Test payment. No money is taken." : "You pay only for the energy delivered."}</Text>
     </>}>
+      <View style={{ flexDirection: "row", gap: 14, alignItems: "center", backgroundColor: color.card, borderRadius: 16, padding: 14 }}><Badge name={st.name} size={50} /><View style={{ flex: 1 }}><Text style={{ fontSize: 17, fontWeight: "700", color: color.ink }}>{st.name}</Text><Body muted>{st.address}</Body><Text style={{ fontSize: 14, color: color.ink }}>{c.label}, {isAc(c.type) ? "AC" : "DC Fast"} ({c.kw} kW, {c.type})</Text></View></View>
       {net.test && <TestLabel pretend={net.pretend} />}
-      <Card>
-        <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Badge name={net.name} /><View style={{ flex: 1 }}><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>{st.name}</Text><Body muted>{c.label}. {c.type}, {c.kw} kW</Body></View></View>
-        <Row a={`Up to ${kwh(q.maxWh)} kWh at ${rupees(c.paisePerKwh)}`} b={rupees(q.energyPaise)} />
-        <Row a={`GST ${q.gstPercent}%`} b={rupees(q.gstPaise)} />
-        <Row a="Most you can pay" b={rupees(q.totalPaise)} strong />
-      </Card>
-      <Heading>Pay with</Heading>
-      <View style={{ gap: 9 }}>
-        {net.test && <Method icon="flask-outline" name="Test payment" note="No money is taken" on />}
-        {LATER.map(([icon, name]) => <Method key={name} icon={icon} name={name} note="Not connected yet" />)}
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+          <View><Text style={{ fontSize: 15, color: color.ink }}>Amount to Pay</Text><Text style={{ fontSize: 28, lineHeight: 35, fontWeight: "700", color: color.ink }}>{rupees(hold)}</Text></View>
+          <Pressable accessibilityRole="button" aria-expanded={more} onPress={() => setMore(!more)} style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 }}><Text style={{ fontSize: 15, fontWeight: "700", color: color.greenText }}>{more ? "Hide Details" : "View Details"}</Text><Ionicons name={more ? "chevron-up" : "chevron-down"} size={17} color={color.greenText} /></Pressable>
+        </View>
+        {more && <Card><Row a={`Up to ${kwh(q.maxWh)} kWh at ${rupees(c.paisePerKwh)}`} b={rupees(q.energyPaise)} /><Row a={`GST ${q.gstPercent}%`} b={rupees(q.gstPaise)} /><Row a="Held now" b={rupees(hold)} strong /></Card>}
+        <Body muted>This is held now. When charging ends you pay only for the energy delivered, and the rest is released.</Body>
       </View>
-      <Body muted>{rupees(hold)} is held now. When charging ends you pay only for the energy delivered, and the rest is released.</Body>
+      <Heading>Pay Using</Heading>
+      <View style={{ borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.bg, overflow: "hidden", ...lift }}>
+        {WAYS.map(([icon, name, note], i) => (
+          <Pressable key={name} accessibilityRole="radio" aria-checked={net.test && way === name} disabled={!net.test} onPress={() => setWay(name)} style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: color.line }}>
+            <Ionicons name={icon} size={23} color={color.ink} /><View style={{ flex: 1 }}><Text style={{ fontSize: 16, color: color.ink }}>{name}{note ? ` (${note})` : ""}</Text></View>{net.test ? <Radio on={way === name} /> : <Body muted>Not yet</Body>}
+          </Pressable>
+        ))}
+        {([["wallet-outline", "EV ONE Wallet"], ["pricetag-outline", "Apply Coupon"]] as [IconName, string][]).map(([icon, name]) => <View key={name} style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.card }}><Ionicons name={icon} size={23} color={color.muted} /><Text style={{ flex: 1, fontSize: 16, color: color.muted }}>{name}</Text><Text style={{ fontSize: 14, color: color.muted }}>Not available yet</Text></View>)}
+      </View>
     </Screen>
   );
 }
-const Method = ({ icon, name, note, on }: { icon: IconName; name: string; note: string; on?: boolean }) => (
-  <View accessible accessibilityState={{ selected: !!on, disabled: !on }} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 66, borderRadius: 14, paddingHorizontal: 14, borderWidth: 2, borderColor: on ? color.ink : color.card, backgroundColor: on ? color.green : color.card, opacity: on ? 1 : 0.65 }}>
-    <Ionicons name={icon} size={22} color={color.ink} /><View style={{ flex: 1 }}><Text style={{ fontSize: 16, fontWeight: "600", color: color.ink }}>{name}</Text><Text style={{ fontSize: 14, color: color.ink }}>{note}</Text></View>{on && <Ionicons name="checkmark" size={22} color={color.ink} />}
-  </View>
-);

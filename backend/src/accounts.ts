@@ -71,6 +71,7 @@ export class Drivers {
       // Charges and requests made on this phone before signing in now belong to the person.
       this.db.prepare("UPDATE sessions SET owner_id = ? WHERE owner_id = ?").run(id, c.deviceId);
       this.db.prepare("UPDATE tickets SET owner_id = ? WHERE owner_id = ?").run(id, c.deviceId);
+      this.db.prepare("UPDATE bookings SET owner_id = ? WHERE owner_id = ?").run(id, c.deviceId);
     });
   }
 
@@ -83,6 +84,7 @@ export class Drivers {
     together(this.db, () => {
       this.db.prepare("UPDATE devices SET user_id = NULL WHERE user_id = ?").run(c.ownerId);
       this.db.prepare("UPDATE users SET phone = NULL, deleted_at = ? WHERE id = ?").run(this.now(), c.ownerId);
+      this.db.prepare("UPDATE bookings SET state = 'cancelled' WHERE owner_id = ? AND state = 'booked'").run(c.ownerId);
       this.db.prepare("UPDATE tickets SET message = '(removed)', reply = NULL, status = 'closed' WHERE owner_id = ?").run(c.ownerId);
     });
   }

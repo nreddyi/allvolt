@@ -1,35 +1,29 @@
-import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Badge, Car, Logo } from "./art";
-import { Text } from "./Text";
+import { Bolt, WelcomeScene } from "./art";
+import { BrandText, Text } from "./Text";
 import { color } from "./theme";
-import { Body, Button } from "./ui";
+import { Button, type IconName } from "./ui";
 
-const SLIDES = [
-  ["Many networks, one map", "Search charging stations from many companies in one place."],
-  ["Find chargers on the way", "Enter two places. See every charger between them, and where to stop for your car."],
-  ["Know the price before you plug in", "See the cost with GST first, and never pay more than the limit you set."],
-] as const;
+const DOES: [IconName, string][] = [["location-outline", "Find"], ["calendar-outline", "Book"], ["flash-outline", "Charge"], ["card-outline", "Pay"]];
+const Mark = () => <View style={{ alignItems: "center" }}><Bolt size={92} /><View accessible accessibilityRole="header" accessibilityLabel="EV ONE"><BrandText size={50}>EV ONE</BrandText></View><Text style={{ fontSize: 18, color: color.ink }}>One App. Every Charger.</Text></View>;
 
-export const Splash = () => (
-  <View style={{ flex: 1, backgroundColor: color.green, alignItems: "center", justifyContent: "center", gap: 20 }}><Logo size={140} ring={color.ink} /><View style={{ alignItems: "center", gap: 4 }}><Text style={{ fontSize: 44, fontWeight: "700", letterSpacing: -2, color: color.ink }}>Allvolt</Text><Text style={{ fontSize: 17, color: color.ink }}>One app. Every EV charger.</Text></View></View>
-);
+export const Splash = () => <View style={{ flex: 1, backgroundColor: color.bg, alignItems: "center", justifyContent: "center" }}><Mark /></View>;
 
-export function Welcome({ onDone }: { onDone(): void }) {
-  const [i, setI] = useState(0), inset = useSafeAreaInsets(), [title, text] = SLIDES[i]!;
+export function Welcome({ onDone }: { onDone(signIn: boolean): void }) {
+  const inset = useSafeAreaInsets();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: color.bg }} contentContainerStyle={{ flexGrow: 1, padding: 22, paddingTop: inset.top + 10, paddingBottom: inset.bottom + 22, maxWidth: 560, width: "100%", alignSelf: "center" }}>
-      <Pressable accessibilityRole="button" onPress={onDone} style={{ alignSelf: "flex-end", minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}><Body muted>Skip</Body></Pressable>
-      <View style={{ flex: 1, minHeight: 260, alignItems: "center", justifyContent: "center" }}>
-        {i === 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20, width: 232, justifyContent: "center" }}>{["Zeon", "Statiq", "Go EC", "Relux", "Tata Power"].map((n) => <Badge key={n} name={n} size={62} />)}<Logo size={62} /></View>}
-        {i === 1 && <Car level={62} id="welcome" />}
-        {i === 2 && <View style={{ width: "100%", maxWidth: 300, backgroundColor: color.card, borderRadius: 16, padding: 20, gap: 8 }}><Body muted>Example</Body><Text style={{ fontSize: 44, fontWeight: "700", color: color.ink, letterSpacing: -2 }}>₹448.40</Text><Body>20 kWh at ₹19.00, with 18% GST</Body></View>}
+    <ScrollView style={{ flex: 1, backgroundColor: color.bg }} contentContainerStyle={{ flexGrow: 1, paddingTop: inset.top + 28, paddingBottom: inset.bottom + 16, maxWidth: 560, width: "100%", alignSelf: "center", justifyContent: "space-between", gap: 18 }}>
+      <Mark />
+      <WelcomeScene />
+      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 20 }}>
+        {DOES.map(([icon, label]) => <View key={label} style={{ flex: 1, alignItems: "center", gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: color.card }}><Ionicons name={icon} size={24} color={color.green} /><Text style={{ fontSize: 14, color: color.ink }}>{label}</Text></View>)}
       </View>
-      <Text accessibilityRole="header" style={{ fontSize: 32, lineHeight: 38, fontWeight: "700", letterSpacing: -1, color: color.ink }}>{title}</Text>
-      <View style={{ minHeight: 86, paddingTop: 10 }}><Body muted>{text}</Body></View>
-      <View accessibilityLabel={`Page ${i + 1} of 3`} style={{ flexDirection: "row", gap: 7, marginBottom: 18 }}>{SLIDES.map((_, n) => <View key={n} style={{ height: 6, borderRadius: 3, width: n === i ? 30 : 10, backgroundColor: n === i ? color.ink : color.line }} />)}</View>
-      <Button label={i < 2 ? "Next" : "Get started"} onPress={() => (i < 2 ? setI(i + 1) : onDone())} />
+      <View style={{ paddingHorizontal: 20, gap: 6 }}>
+        <Button label="Get Started" icon="arrow-forward" iconEnd onPress={() => onDone(false)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Already have an account? Log in" onPress={() => onDone(true)} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 14, color: color.muted }}>Already have an account? <Text style={{ fontSize: 14, fontWeight: "700", color: color.greenText }}>Log In</Text></Text></Pressable>
+      </View>
     </ScrollView>
   );
 }

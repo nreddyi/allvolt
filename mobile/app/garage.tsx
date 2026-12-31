@@ -10,12 +10,12 @@ export default function Garage() {
   const router = useRouter(), { vehicles, mainVehicle, setMainVehicle, removeVehicle, battery, setBattery } = useStore();
   return (
     <Screen>
-      {!vehicles.length && <><Car level={60} id="none" /><Body muted>No vehicles yet. Add one to see which chargers fit it, your battery on arrival and where to stop.</Body></>}
+      {!vehicles.length && <><Car level={60} /><Body muted>No vehicles yet. Add one to see which chargers fit it, your battery on arrival and where to stop.</Body></>}
       {vehicles.map((v) => {
         const main = v.id === mainVehicle;
         return (
           <View key={v.id} style={{ backgroundColor: color.card, borderRadius: 16, padding: 16, gap: 10, borderWidth: 2, borderColor: main ? color.green : color.card }}>
-            <Car level={main ? battery : 0} id={`car${v.id}`} />
+            <Car level={main ? battery : 0} />
             <Heading>{v.name}</Heading>
             {main && <Level label="Battery now" value={battery} min={5} max={100} onChange={setBattery} />}
             <Row a="Battery size" b={v.batteryKwh ? `${v.batteryKwh} kWh` : "Not added"} />

@@ -14,8 +14,9 @@ const TYPES: Record<string, string> = {
 };
 
 // Ask only for what the app shows. The charger field decides the price of the request.
-const PLACE_FIELDS = ["id", "displayName", "formattedAddress", "location", "googleMapsUri", "businessStatus", "attributions", "evChargeOptions"];
-const FIELDS = PLACE_FIELDS.map((f) => `places.${f}`).join(",");
+const PLACE_FIELDS = ["id", "displayName", "formattedAddress", "location", "googleMapsUri", "businessStatus", "attributions", "evChargeOptions", "rating", "userRatingCount", "regularOpeningHours", "restroom", "parkingOptions"];
+/** Not Google fields. Only the pretend Google has them, so the screens for networks and prices can be tried. */
+const DEMO_FIELDS = ["demoNetwork", "demoPrice", "demoKm"];
 
 interface GooglePlace {
   id: string;
@@ -25,6 +26,12 @@ interface GooglePlace {
   googleMapsUri?: string;
   businessStatus?: string;
   attributions?: { provider?: string }[];
+  rating?: number;
+  userRatingCount?: number;
+  regularOpeningHours?: { periods?: { open?: object; close?: object }[] };
+  restroom?: boolean;
+  parkingOptions?: Record<string, boolean>;
+  demoNetwork?: string; demoPrice?: number; demoKm?: number;
   evChargeOptions?: {
     connectorAggregation?: {
       type?: string; maxChargeRateKw?: number; count?: number;
@@ -65,6 +72,9 @@ export class GoogleSource implements StationSource {
     this.notice = o.pretend ? "These stations are made up. Do not drive to them." : null;
   }
 
+  private get fields() { return this.pretend ? [...PLACE_FIELDS, ...DEMO_FIELDS] : PLACE_FIELDS; }
+  private get many() { return this.fields.map((f) => `places.${f}`).join(","); }
+
   async near(place: string | Position): Promise<Station[]> {
     this.o.budget.spend(1);
     const r = await this.search(
@@ -75,11 +85,11 @@ export class GoogleSource implements StationSource {
             rankPreference: "DISTANCE",
             locationBias: { circle: { center: { latitude: place.lat, longitude: place.lng }, radius: 10_000 } },
           },
-      FIELDS,
+      this.many,
     );
     return (r.places ?? []).filter(isOpen).map((p) => ({
       ...this.station(p),
-      kmAway: typeof place !== "string" && p.location ? round(km([place.lat, place.lng], [p.location.latitude, p.location.longitude]) * 1.2) : null,
+      kmAway: typeof place !== "string" && p.location ? round(km([place.lat, place.lng], [p.location.latitude, p.location.longitude]) * 1.2) : p.demoKm ?? null,
     }));
   }
 
@@ -87,7 +97,7 @@ export class GoogleSource implements StationSource {
     if (!/^[\w-]{5,300}$/.test(id)) return null;
     this.o.budget.spend(1);
     try {
-      const p = await this.call<GooglePlace>(`${this.o.placesUrl ?? "https://places.googleapis.com"}/v1/places/${id}`, null, PLACE_FIELDS.join(","));
+      const p = await this.call<GooglePlace>(`${this.o.placesUrl ?? "https://places.googleapis.com"}/v1/places/${id}`, null, this.fields.join(","));
       return isOpen(p) ? this.station(p) : null;
     } catch (e) {
       if (e instanceof AppError && e.code === "bad_place") return null;
@@ -113,7 +123,7 @@ export class GoogleSource implements StationSource {
     const found = await Promise.all(pieces.map(async (piece) => {
       const r = await this.search(
         { textQuery: "EV charging station", searchAlongRouteParameters: { polyline: { encodedPolyline: encode(piece.points) } } },
-        `${FIELDS},routingSummaries`,
+        `${this.many},routingSummaries`,
       );
       return (r.places ?? []).map((p, i) => {
         const [a, b] = r.routingSummaries?.[i]?.legs ?? [];
@@ -196,19 +206,27 @@ function toStation(p: GooglePlace): Station {
   return {
     source: "google",
     id: p.id,
-    operator: null,
+    operator: p.demoNetwork ?? null,
     position: null,
     kmAway: null,
     name: p.displayName?.text ?? "Unnamed station",
     address: p.formattedAddress ?? "",
     mapsUrl: p.googleMapsUri ?? null,
-    reportedPrice: null,
+    reportedPrice: p.demoPrice ? `${p.demoPrice}/kWh` : null,
     lastChecked: null,
     temporarilyClosed: p.businessStatus === "CLOSED_TEMPORARILY",
     connectors,
     hasLiveStatus: connectors.some((c) => c.free !== null),
     kmFromStart: null,
     detourKm: null,
+    rating: p.rating ?? null,
+    reviews: p.userRatingCount ?? null,
+    facilities: {
+      // Google shows "always open" as one period that never closes.
+      open24: p.regularOpeningHours?.periods ? p.regularOpeningHours.periods.length === 1 && !p.regularOpeningHours.periods[0]!.close : null,
+      parking: p.parkingOptions ? Object.values(p.parkingOptions).some(Boolean) : null,
+      restroom: p.restroom ?? null,
+    },
     credits: (p.attributions ?? []).flatMap((a) => (a.provider ? [a.provider] : [])),
   };
 }

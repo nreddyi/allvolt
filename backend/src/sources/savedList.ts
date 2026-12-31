@@ -48,6 +48,9 @@ export class SavedListSource implements StationSource {
         hasLiveStatus: false,
         kmFromStart: null,
         detourKm: null,
+        rating: null,
+        reviews: null,
+        facilities: { open24: null, parking: null, restroom: null },
         credits: [],
       },
     }));

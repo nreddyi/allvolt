@@ -3,8 +3,8 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Share, View } from "react-native";
 import { api } from "../../src/api";
-import { Badge } from "../../src/art";
-import { ago, duration, isOver, kwh, paiseFor, rupees } from "../../src/logic";
+import { Badge, Bolt, Ring, Suv } from "../../src/art";
+import { ago, duration, isOver, kwh, minutesLeft, paiseFor, rupees } from "../../src/logic";
 import { useStore } from "../../src/store";
 import { TestLabel } from "../../src/TestLabel";
 import { Text } from "../../src/Text";
@@ -33,44 +33,43 @@ export default function SessionScreen() {
   if (!x) return <Screen>{error ? <Problem message={error} onRetry={again} /> : <Loading label="Loading" />}</Screen>;
   const old = x.state === "charging" && x.readingAt && Date.now() - Date.parse(x.readingAt) > 30_000;
   const part = x.battery !== null ? x.battery / 100 : Math.min(1, paiseFor(x.wh, x.paisePerKwh, x.gstPercent) / x.holdPaise);
-  const head = <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Badge name={x.networkName} /><View style={{ flex: 1 }}><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>{x.stationName}</Text><Text style={{ fontSize: 14, color: color.ink }}>{x.connectorLabel}. {x.connectorType}, {x.kw} kW</Text></View></View>;
+  const head = <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Badge name={x.stationName} /><View style={{ flex: 1 }}><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>{x.stationName}</Text><Text style={{ fontSize: 14, color: color.ink }}>{x.connectorLabel}. {x.connectorType}, {x.kw} kW</Text></View></View>;
   const troubles = <>{!!error && !isOver(x) && <Problem message={`${error} The charge itself is not affected.`} />}{!!problem && <Problem message={problem} />}</>;
 
-  if (running) return (
-    <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <Stack.Screen options={{ title: STATE[x.state] }} />
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${Math.round(part * 100)}%`, backgroundColor: color.green }} />
-      <Screen clear>
-        {x.test && <TestLabel pretend={x.network === "test"} />}
-        {head}
-        <View style={{ paddingVertical: 18 }}>
-          <Text accessibilityLiveRegion="polite" style={{ fontSize: 112, lineHeight: 124, fontWeight: "700", letterSpacing: -7, color: color.ink }}>{Math.round(part * 100)}<Text style={{ fontSize: 40, fontWeight: "700", letterSpacing: 0, color: color.ink }}>%</Text></Text>
-          <Text style={{ fontSize: 17, color: color.ink }}>{x.battery !== null ? "battery" : "of the amount you chose. This charger does not report battery level."}</Text>
+  if (running) {
+    const left = minutesLeft(x), ran = x.startedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(x.startedAt)) / 1000)) : 0, two = (n: number) => String(n).padStart(2, "0");
+    const big = (value: string, label: string) => <View key={label} style={{ flex: 1, alignItems: "center", gap: 4 }}><Text style={{ fontSize: 14, color: color.muted }}>{label}</Text><Text style={{ fontSize: 19, fontWeight: "700", color: color.ink }}>{value}</Text></View>;
+    return (
+      <Screen footer={x.state === "charging" ? sure
+        ? <><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>Stop charging now?</Text><Body muted>You pay only for the energy delivered.</Body><Button label="Stop charging" onPress={stop} /><Button kind="second" label="Keep charging" onPress={() => setSure(false)} /></>
+        : <Button kind="second" icon="stop" label="Stop charging" onPress={() => setSure(true)} /> : undefined}>
+        <Stack.Screen options={{ title: x.state === "charging" ? "Charging in Progress" : "Stopping" }} />
+        <View style={{ alignSelf: "center", width: 270, height: 262, alignItems: "center" }}>
+          <Ring part={part} size={270} />
+          <View style={{ alignItems: "center", paddingTop: 44 }}><Bolt size={30} /><Text accessibilityLiveRegion="polite" style={{ fontSize: 48, lineHeight: 58, fontWeight: "700", color: color.ink }}>{Math.round(part * 100)}%</Text><Text style={{ fontSize: 14, color: color.muted }}>{x.battery !== null ? "Battery" : "of your amount"}</Text></View>
+          <View style={{ position: "absolute", bottom: 22 }}><Suv width={208} /></View>
         </View>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {[[kwh(x.wh), "kWh added"], [(x.watts / 1000).toFixed(1), "kW now"], [rupees(x.totalPaise), "with GST"]].map(([a, b]) => (
-            <View key={b} style={{ flex: 1, borderTopWidth: 2, borderTopColor: color.ink, paddingTop: 10 }}><Text style={{ fontSize: 20, fontWeight: "700", color: color.ink }}>{a}</Text><Text style={{ fontSize: 14, color: color.ink }}>{b}</Text></View>
-          ))}
-        </View>
-        {x.network === "test" && x.state === "charging" && <Text style={{ fontSize: 14, color: color.ink }}>The pretend car always starts at 30%, and charges faster than real time.</Text>}
-        {old && <Text style={{ fontSize: 14, color: color.ink }}>Last reading {ago(x.readingAt!)}. Waiting for the charging network.</Text>}
+        <Text style={{ fontSize: 19, fontWeight: "700", textAlign: "center", color: color.ink }}>{x.state === "charging" ? "Charging…" : "Waiting for the final reading"}</Text>
+        <View style={{ flexDirection: "row", backgroundColor: color.card, borderRadius: 16, paddingVertical: 14 }}>{big(`${kwh(x.wh)} kWh`, "Energy")}{big(`${(x.watts / 1000).toFixed(1)} kW`, "Power")}{big(`${two(Math.floor(ran / 3600))}:${two(Math.floor(ran / 60) % 60)}:${two(ran % 60)}`, "Duration")}</View>
+        <View style={{ flexDirection: "row", backgroundColor: color.card, borderRadius: 16, paddingVertical: 14 }}>{big(rupees(x.totalPaise), "Cost so far")}{big(left === null ? "–" : new Date(Date.now() + left * 60_000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase(), "Est. Completion")}</View>
         {troubles}
-        {x.state === "stopping" ? <Body>Waiting for the final reading.</Body> : sure
-          ? <View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 10 }}><Heading>Stop charging now?</Heading><Body>You pay only for the energy delivered.</Body><Button label="Stop charging" onPress={stop} /><Button kind="second" label="Keep charging" onPress={() => setSure(false)} /></View>
-          : <Button label="Stop charging" onPress={() => setSure(true)} />}
+        {old && <Body muted>Last reading {ago(x.readingAt!)}. Waiting for the charging network.</Body>}
+        <Card>{head}</Card>
+        {x.test && <TestLabel pretend={x.network === "test"} />}
+        {x.network === "test" && x.state === "charging" && <Body muted>The pretend car always starts at 30%, and charges faster than real time.</Body>}
       </Screen>
-    </View>
-  );
+    );
+  }
 
   const km = vehicle?.batteryKwh ? Math.round((x.wh / 1000 / vehicle.batteryKwh) * vehicle.rangeKm) : null, mins = x.startedAt && x.endedAt ? Math.max(1, Math.round((Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 60_000)) : null;
-  const text = [`Allvolt receipt${x.test ? " (test, no money taken)" : ""}`, x.stationName, x.endedAt && new Date(x.endedAt).toLocaleString("en-IN"), `${kwh(x.wh)} kWh at ${rupees(x.paisePerKwh)}: ${rupees(x.energyPaise)}`, `GST ${x.gstPercent}%: ${rupees(x.gstPaise)}`, `Total: ${rupees(x.totalPaise)}`, `Reference: ${x.id}`].filter(Boolean).join("\n");
+  const text = [`EV ONE receipt${x.test ? " (test, no money taken)" : ""}`, x.stationName, x.endedAt && new Date(x.endedAt).toLocaleString("en-IN"), `${kwh(x.wh)} kWh at ${rupees(x.paisePerKwh)}: ${rupees(x.energyPaise)}`, `GST ${x.gstPercent}%: ${rupees(x.gstPaise)}`, `Total: ${rupees(x.totalPaise)}`, `Reference: ${x.id}`].filter(Boolean).join("\n");
   return (
     <Screen>
       <Stack.Screen options={{ title: x.state === "finished" ? "Receipt" : "Your charge" }} />
       {x.test && <TestLabel pretend={x.network === "test"} />}
       {isOver(x) ? (
         <View style={{ alignItems: "center", gap: 12, paddingTop: 8 }}>
-          <View style={{ width: 76, height: 76, borderRadius: 38, alignItems: "center", justifyContent: "center", backgroundColor: x.state === "finished" ? color.green : color.cardStrong }}><Ionicons name={x.state === "finished" ? "checkmark" : "close"} size={42} color={color.ink} /></View>
+          <View style={{ width: 76, height: 76, borderRadius: 38, alignItems: "center", justifyContent: "center", backgroundColor: x.state === "finished" ? color.green : color.card }}><Ionicons name={x.state === "finished" ? "checkmark" : "close"} size={42} color={x.state === "finished" ? "#fff" : color.ink} /></View>
           <Title>{STATE[x.state]}</Title><Body muted>{x.stationName}, {x.networkName}</Body>
         </View>
       ) : <>{head}<Loading label={STATE[x.state]} /></>}
@@ -87,7 +86,7 @@ export default function SessionScreen() {
           <Body muted>{new Date(x.endedAt!).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" })}{x.test ? ". Test receipt, not a tax invoice." : ""}</Body>
         </>
       )}
-      {isOver(x) && <Button label="Done" onPress={() => router.navigate("/charging")} />}
+      {isOver(x) && <Button label="Done" onPress={() => router.dismissTo("/activity")} />}
       {x.state === "finished" && <Button kind="second" icon="share-outline" label="Share receipt" onPress={() => { Share.share({ message: text }).catch(() => setProblem("Sharing is not available on this device.")); }} />}
       {isOver(x) && <Button kind="second" label="Get help with this charge" onPress={() => router.push({ pathname: "/help", params: { session: x.id } })} />}
     </Screen>

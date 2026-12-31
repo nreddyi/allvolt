@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Me, Network, Quote, SearchResult, Session, SourceInfo, Station, Ticket } from "./types";
+import type { Booking, ChargeStation, Me, NetworkInfo, Slot, Network, Quote, SearchResult, Session, SourceInfo, Station, Ticket } from "./types";
 
 /**
  * Where the backend is. In development it is the computer running Expo.
@@ -65,6 +65,11 @@ export const api = {
   networks: () => get<{ networks: Network[] }>("/api/charging/networks"),
   quote: (network: string, station: string, connector: string, holdPaise: number) =>
     get<Quote>("/api/charging/quote", { network, station, connector, holdPaise: String(holdPaise) }),
+  chargeStation: (network: string, station: string) => get<{ network: NetworkInfo; station: ChargeStation }>("/api/charging/station", { network, station }),
+  slots: (network: string, station: string, connector: string, day: string) => get<{ slots: Slot[] }>("/api/bookings/slots", { network, station, connector, day }),
+  bookings: () => mine<{ bookings: Booking[] }>("/api/bookings"),
+  book: (b: { network: string; stationId: string; connectorId: string; start: string }) => mine<Booking>("/api/bookings", "POST", b),
+  cancelBooking: (id: string) => mine<{ bookings: Booking[] }>(`/api/bookings/${encodeURIComponent(id)}`, "DELETE"),
   sessions: () => mine<{ active: Session | null; past: Session[] }>("/api/sessions"),
   session: (id: string) => mine<Session>(`/api/sessions/${encodeURIComponent(id)}`),
   me: () => mine<Me>("/api/me"),

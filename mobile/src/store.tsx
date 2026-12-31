@@ -5,13 +5,13 @@ import type { Notice, Vehicle } from "./types";
 /** Favourites keep only an id. Google does not allow its station names or details to be saved. */
 export interface Favourite { source: string; id: string }
 interface Saved {
-  favourites: Favourite[]; vehicles: Vehicle[]; mainVehicle: string | null; battery: number; target: number; lastPlace: string; welcomed: boolean;
+  favourites: Favourite[]; vehicles: Vehicle[]; mainVehicle: string | null; name: string; battery: number; target: number; lastPlace: string; welcomed: boolean;
   /** When the notifications were last opened. */
   seenAt: string;
   /** Chargers to watch: "network/station/connector". */
   watching: string[]; notices: Notice[];
 }
-const EMPTY: Saved = { favourites: [], vehicles: [], mainVehicle: null, battery: 50, target: 80, lastPlace: "Hyderabad", welcomed: false, seenAt: "", watching: [], notices: [] };
+const EMPTY: Saved = { favourites: [], vehicles: [], mainVehicle: null, name: "", battery: 50, target: 80, lastPlace: "Hyderabad", welcomed: false, seenAt: "", watching: [], notices: [] };
 const KEY = "allvolt.v1";
 
 interface Store extends Saved {
@@ -23,6 +23,7 @@ interface Store extends Saved {
   updateVehicle(v: Vehicle): void;
   removeVehicle(id: string): void;
   setMainVehicle(id: string): void;
+  setName(n: string): void;
   setBattery(n: number): void;
   setTarget(n: number): void;
   setLastPlace(p: string): void;
@@ -73,6 +74,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return { vehicles, mainVehicle: s.mainVehicle === id ? vehicles[0]?.id ?? null : s.mainVehicle };
       }),
       setMainVehicle: (id) => change(() => ({ mainVehicle: id })),
+      setName: (name) => change(() => ({ name: name.slice(0, 40) })),
       setBattery: (n) => change(() => ({ battery: Math.max(5, Math.min(100, Math.round(n))) })),
       setTarget: (n) => change(() => ({ target: Math.max(20, Math.min(100, Math.round(n))) })),
       setLastPlace: (lastPlace) => change(() => ({ lastPlace })),

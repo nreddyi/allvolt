@@ -146,9 +146,13 @@ test("pretend Google: works through the real Google code, and is never passed of
   assert.ok(near.stations.length >= 15);
   assert.deepEqual([near.pretend, near.live, near.source], [true, true, "demo"]);
   assert.doesNotMatch(near.attribution, /^Google/);
-  assert.ok(near.stations.every((s: any) => /^Demo Charger/.test(s.name) && s.source === "demo" && s.mapsUrl === null && s.position));
+  assert.ok(near.stations.every((s: any) => /^Demo /.test(s.name) && /^Demo /.test(s.operator) && s.rating >= 3 && s.kmAway !== null && s.source === "demo" && s.mapsUrl === null && s.position));
   for (const s of near.stations) for (const c of s.connectors) assert.ok(c.free === null || (c.free >= 0 && c.free + c.outOfService <= c.total));
   assert.ok(near.stations.some((s: any) => s.hasLiveStatus));
+
+  // The test network lists the same chargers, so these stations can be charged at.
+  const mock = mockGoogle("data", saved, () => time);
+  for (const s of near.stations.filter((x: any) => x.hasLiveStatus)) { const c = mock.station(s.id)!.connectors; assert.equal(c.length, s.connectors.reduce((n: number, x: any) => n + x.total, 0)); assert.equal(c.filter((x) => x.status === "free").length, s.connectors.reduce((n: number, x: any) => n + x.free, 0)); }
 
   // The same station keeps its name and place while its free count moves.
   const live = near.stations.filter((s: any) => s.hasLiveStatus), later = [];

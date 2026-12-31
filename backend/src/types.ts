@@ -31,6 +31,11 @@ export interface Station {
   /** Set only for route searches. */
   kmFromStart: number | null;
   detourKm: number | null;
+  /** Out of 5, and from how many people. */
+  rating: number | null;
+  reviews: number | null;
+  /** null means the source did not say. */
+  facilities: { open24: boolean | null; parking: boolean | null; restroom: boolean | null };
   /** Other data providers that must be credited beside this station. */
   credits: string[];
 }

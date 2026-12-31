@@ -1,85 +1,70 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { api } from "../../../src/api";
-import { Badge } from "../../../src/art";
-import { Bays } from "../../../src/Bays";
-import { Level } from "../../../src/Level";
-import { chargeMinutes, duration, isAc, kwh, paiseFor, rupees } from "../../../src/logic";
+import { StationArt } from "../../../src/art";
+import { isAc, rupees } from "../../../src/logic";
 import { useStore } from "../../../src/store";
 import { TestLabel } from "../../../src/TestLabel";
 import { Text } from "../../../src/Text";
-import { color } from "../../../src/theme";
+import { color, lift } from "../../../src/theme";
 import type { ChargeConnector } from "../../../src/types";
-import { Bar, Body, Button, Card, Chip, Facts, Heading, Loading, Problem, Row, Screen, Segments } from "../../../src/ui";
+import { Bar, Body, Button, Card, Facts, Heading, Loading, Pill, Problem, Radio, Screen } from "../../../src/ui";
 import { usePoll } from "../../../src/usePoll";
 
-const AMOUNTS = [100, 250, 500, 1000], MIN = 5000, MAX = 200_000;
-const STATUS = { free: "Free", busy: "In use", broken: "Not working" };
+const STATUS = { free: "Available", busy: "In use", broken: "Not working" };
 
-export default function Charge() {
+export default function SelectCharger() {
   const { network, station, pick: first } = useLocalSearchParams<{ network: string; station: string; pick?: string }>(), router = useRouter();
-  const { vehicle, battery, target, setBattery, setTarget, watching, watch } = useStore();
+  const { vehicle, watching, watch } = useStore();
   const { data, error, again } = usePoll(useCallback(async () => {
-    const [n, s] = await Promise.all([api.networks(), api.sessions()]);
-    return { ...n, active: s.active };
-  }, []), undefined, 5000);
-  const net = data?.networks.find((n) => n.id === network), st = net?.stations.find((s) => s.id === station);
-  const [pick, setPick] = useState<string | null>(first ?? null), [rs, setRs] = useState(250), [by, setBy] = useState<"battery" | "amount">("battery");
+    const [r, s] = await Promise.all([api.chargeStation(network, station), api.sessions()]);
+    return { ...r, active: s.active };
+  }, [network, station]), undefined, 5000);
+  const [pick, setPick] = useState<string | null>(first ?? null), st = data?.station, net = data?.network, active = data?.active;
   // A free charger that fits the car is chosen from the start, so the driver can go straight on.
-  const open = st?.connectors.filter((c) => c.status === "free") ?? [], fits = open.find((c) => !vehicle || vehicle.connectors.includes(c.type)) ?? open[0];
-  const at = st?.connectors.find((c) => c.id === (pick ?? fits?.id)), chosen = at?.status === "free" ? at : undefined, active = data?.active;
-  const known = !!vehicle?.batteryKwh, way = known ? by : "amount";
-  const wh = known ? Math.max(0, (vehicle!.batteryKwh! * 1000 * (target - battery)) / 100) : 0;
-  const hold = !chosen ? 0 : way === "battery" ? paiseFor(wh, chosen.paisePerKwh) : rs * 100;
-  const minutes = chosen && way === "battery" && target > battery ? chargeMinutes(vehicle!, chosen.kw, isAc(chosen.type), battery, target) : null;
-  const trouble = way !== "battery" || !chosen ? "" : target <= battery ? "Your battery is already at or above the target." : hold < MIN ? "This is below the ₹50 minimum. Raise the target, or choose By amount." : hold > MAX ? "This is above the ₹2,000 limit for one charge. Lower the target." : "";
-  const key = (c: ChargeConnector) => [network, station, c.id].map(encodeURIComponent).join("/");
-  const alert = !!at && watching.includes(key(at));
+  const open = st?.connectors.filter((c) => c.status === "free") ?? [], good = open.find((c) => !vehicle || vehicle.connectors.includes(c.type)) ?? open[0];
+  const at = st?.connectors.find((c) => c.id === (pick ?? good?.id)), key = (c: ChargeConnector) => [network, station, c.id].map(encodeURIComponent).join("/"), alert = !!at && watching.includes(key(at));
   const footer = !net || !st ? undefined : active
     ? <><Body muted>You are already charging at {active.stationName}. Stop that charge to start another.</Body><Button label="Open my charge" onPress={() => router.push({ pathname: "/session/[id]", params: { id: active.id } })} /></>
-    : <Button label={!chosen ? "Choose a free charger" : trouble ? "Continue to payment" : `Continue to payment, ${rupees(hold)}`} disabled={!chosen || !!trouble} onPress={() => chosen && router.push({ pathname: "/pay", params: { network, station, connector: chosen.id, hold: String(hold) } })} />;
+    : <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+      <View style={{ flex: 1 }}><Text style={{ fontSize: 14, color: color.muted }}>{at ? "Price before GST" : "Choose a charger"}</Text>{at && <Text style={{ fontSize: 20, fontWeight: "700", color: color.ink }}>{rupees(at.paisePerKwh)}<Text style={{ fontSize: 14, color: color.muted }}> /kWh</Text></Text>}</View>
+      <View style={{ minWidth: 160 }}><Button label={at?.status === "busy" ? "Book for later" : "Continue"} icon="arrow-forward" iconEnd disabled={!at || at.status === "broken" || (at.status === "busy" && !net.test)} onPress={() => at && router.push({ pathname: "/book/[network]/[station]/[connector]", params: { network, station, connector: at.id } })} /></View>
+    </View>;
   return (
     <Screen footer={footer}>
-      <Stack.Screen options={{ title: st?.name ?? "Choose a charger" }} />
       {!data && !error && <Loading label="Checking chargers" />}
       {!!error && <Problem message={error} onRetry={again} />}
-      {data && !st && <Problem message="This station is not available right now." />}
       {net && st && (
         <>
-          <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><Badge name={net.name} size={46} /><View style={{ flex: 1 }}><Heading>{st.name}</Heading><Body muted>{net.name}. {st.address}</Body></View></View>
+          <View style={{ flexDirection: "row", gap: 14, alignItems: "center", backgroundColor: color.card, borderRadius: 16, padding: 12 }}><View style={{ width: 62, height: 62, borderRadius: 12, overflow: "hidden" }}><StationArt /></View><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: "700", color: color.ink }}>{st.name}</Text><Body muted>{st.address}</Body></View></View>
           {net.test && <TestLabel pretend={net.pretend} />}
-          <Heading>Choose a charger</Heading>
-          <Bays chosen={at?.id ?? null} onChoose={setPick} items={st.connectors.map((c) => ({ key: c.id, name: c.label, kw: c.kw, type: c.type, price: `${rupees(c.paisePerKwh)}/kWh`, state: c.status, note: c.inUse?.minutesLeft ? `In use, ${c.inUse.minutesLeft} min left` : STATUS[c.status] }))} />
-          {at && vehicle && at.type !== "Other" && !vehicle.connectors.includes(at.type) && <Text style={{ color: color.amber, fontWeight: "600", fontSize: 15 }}>{at.label} does not fit your {vehicle.name}.</Text>}
+          <Heading>Available Chargers ({open.length})</Heading>
+          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+            {st.connectors.map((c) => {
+              const on = c.id === at?.id;
+              return (
+                <View key={c.id} style={{ borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? color.green : color.line, backgroundColor: color.bg, ...lift }}>
+                  <Pressable accessibilityRole="radio" aria-checked={on} accessibilityLabel={[c.label, `${c.kw} kW`, c.type, `${rupees(c.paisePerKwh)} per kWh`, STATUS[c.status]].join(", ")} onPress={() => setPick(c.id)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 13, minHeight: 78 }}>
+                    <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: c.status === "free" ? color.mint : color.card, alignItems: "center", justifyContent: "center" }}><Ionicons name="flash" size={23} color={c.status === "free" ? color.green : color.muted} /></View>
+                    <View style={{ flex: 1, gap: 6 }}><Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>{c.label}</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}><Pill tone="none" text={isAc(c.type) ? "AC" : "DC Fast"} /><Pill tone="none" text={`${c.kw} kW`} /><Pill tone="none" text={c.type} /></View></View>
+                    <View style={{ alignItems: "flex-end", gap: 8 }}><Radio on={on} /><Pill tone={c.status === "free" ? "good" : c.status === "busy" ? "warn" : "none"} text={c.inUse?.minutesLeft ? `${c.inUse.minutesLeft} min left` : STATUS[c.status]} /></View>
+                  </Pressable>
+                  {on && c.status === "busy" && (
+                    <View style={{ padding: 13, paddingTop: 0, gap: 10 }}>
+                      <Text style={{ fontSize: 15, fontWeight: "700", color: color.ink }}>A car is charging here now</Text>
+                      {c.inUse && c.inUse.battery !== null ? <><Facts items={[[`${c.inUse.battery}%`, "charged so far"], [c.inUse.minutesLeft !== null ? `${c.inUse.minutesLeft} min` : "–", "left, about"]]} /><Bar part={c.inUse.battery / 100} height={12} /></> : <Body muted>The battery level and time left are not shared.</Body>}
+                      <Button kind="second" icon={alert ? "notifications" : "notifications-outline"} label={alert ? "Alert is on. Tap to turn off" : "Tell me when it is free"} onPress={() => watch(key(c), !alert)} />
+                      {alert && <Body muted>Keep the app open to get this alert.</Body>}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+          {at && vehicle && at.type !== "Other" && !vehicle.connectors.includes(at.type) && <Card><Text style={{ color: color.amber, fontWeight: "600", fontSize: 15 }}>{at.label} does not fit your {vehicle.name}.</Text></Card>}
           {at?.status === "broken" && <Body muted>This charger is not working. Choose another one.</Body>}
-          {at?.status === "busy" && (
-            <Card>
-              <Text style={{ fontSize: 16, fontWeight: "700", color: color.ink }}>A car is charging here now</Text>
-              {at.inUse && at.inUse.battery !== null ? (
-                <>
-                  <Facts items={[[`${at.inUse.battery}%`, "charged so far"], [at.inUse.minutesLeft !== null ? `${at.inUse.minutesLeft} min` : "–", "left, about"]]} />
-                  <Bar part={at.inUse.battery / 100} fill={color.green} height={20} />
-                  <Body muted>The driver may take a few minutes to unplug.</Body>
-                </>
-              ) : <Body muted>This network does not share the battery level or time left.</Body>}
-              <Button kind="second" icon={alert ? "notifications" : "notifications-outline"} label={alert ? "Alert is on. Tap to turn off" : "Tell me when it is free"} onPress={() => watch(key(at), !alert)} />
-              {alert && <Body muted>Keep the app open to get this alert.</Body>}
-            </Card>
-          )}
-          {chosen && (
-            <>
-              <Heading>How much?</Heading>
-              {known ? <Segments<"battery" | "amount"> items={[["battery", "By battery"], ["amount", "By amount"]]} value={by} onChange={setBy} /> : vehicle && <Body muted>Add your car's battery size in the garage to choose by battery level.</Body>}
-              {way === "battery" ? (
-                <Card>
-                  <Level label="Battery now" value={battery} min={5} max={100} onChange={setBattery} />
-                  <Level label="Charge to" value={target} min={20} max={100} step={5} onChange={setTarget} />
-                  {trouble ? <Text accessibilityRole="alert" style={{ color: color.amber, fontWeight: "600", fontSize: 15 }}>{trouble}</Text> : <><Row a={`About ${kwh(wh)} kWh`} b={rupees(hold)} strong /><Body muted>{minutes !== null ? `About ${duration(minutes)}. ` : ""}Price includes 18% GST.</Body></>}
-                </Card>
-              ) : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{AMOUNTS.map((a) => <Chip key={a} label={`₹${a.toLocaleString("en-IN")}`} on={rs === a} onPress={() => setRs(a)} />)}</View>}
-            </>
-          )}
         </>
       )}
     </Screen>

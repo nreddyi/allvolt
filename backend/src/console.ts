@@ -85,7 +85,7 @@ export function consoleApi({ db, staff, registry, publicUrl, secureCookie, login
 
   /* ---- Allvolt staff ---- */
   const ad = Router();
-  ad.use((_q, res, next) => { if (me(res).role !== "admin") throw new AppError(403, "not_allowed", "This page is for Allvolt admins."); next(); });
+  ad.use((_q, res, next) => { if (me(res).role !== "admin") throw new AppError(403, "not_allowed", "This page is for EV ONE admins."); next(); });
   ad.get("/overview", async (_q, res) => {
     const nets = await Promise.all(registry.visible().map(async (n) => ({ name: n.name, test: n.test, ...(await n.stations().then(
       (s) => { const c = s.flatMap((x) => x.connectors); return { stations: s.length, chargers: c.length, free: c.filter((x) => x.status === "free").length, broken: c.filter((x) => x.status === "broken").length, problem: null }; },

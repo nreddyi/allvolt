@@ -6,8 +6,10 @@ import { after, test } from "node:test";
 import { createApp } from "../src/app.ts";
 import { DailyBudget } from "../src/budget.ts";
 import { bill, whFor } from "../src/charging/money.ts";
+import { Bookings } from "../src/charging/bookings.ts";
 import { Sessions } from "../src/charging/sessions.ts";
 import { TestNetwork, TestPayments } from "../src/charging/testNetwork.ts";
+import { mockGoogle } from "../src/mockGoogle.ts";
 import { openDb } from "../src/db.ts";
 import { buildPlatform } from "../src/platform.ts";
 import { Secrets } from "../src/security.ts";
@@ -210,4 +212,52 @@ test("a busy charger shows how full the car is and the time left, then becomes f
   await w.s.start(w.device(), w.ask({ connectorId: "2" }));
   await settle();
   assert.deepEqual((await look("2")).inUse, { battery: null, minutesLeft: null });
+});
+
+test("bookings: one driver per slot, kept for them, and used up by their charge", async () => {
+  const w = world(), a = w.device(), b = w.device();
+  const s: Sessions = new Sessions({ db: w.db, networks: () => [w.net], network: () => w.net, payments: w.pay, now: () => w.clock.t, bookings: () => k });
+  const k: Bookings = new Bookings(w.db, (n, x, c) => s.find(n, x, c), () => w.clock.t);
+  const day = new Date(w.clock.t + 19_800_000).toISOString().slice(0, 10), slots = await k.slots("test", "T1", "1", day);
+  assert.ok(slots.length > 3 && slots.every((x) => x.free && Date.parse(x.start) > w.clock.t));
+  const q = { network: "test", stationId: "T1", connectorId: "1", start: slots[1]!.start }, mine = await k.book(a, q);
+  assert.equal((await k.book(a, q)).id, mine.id, "asking twice is one booking");
+  assert.equal((await k.slots("test", "T1", "1", day))[1]!.free, false);
+  await assert.rejects(k.book(b, q), /just booked/);
+  await assert.rejects(k.book(a, { ...q, connectorId: "2" }), /already have a booking/);
+  await assert.rejects(k.book(b, { ...q, start: new Date(w.clock.t + 1000).toISOString() }), /cannot be booked/);
+  await assert.rejects(k.slots("test", "T1", "1", "2020-01-01"), /next 7 days/);
+  k.cancel(b, mine.id);
+  assert.equal(k.list(a).length, 1, "nobody else can cancel it");
+
+  w.clock.t = Date.parse(q.start) + 60_000;
+  await assert.rejects(s.start(b, w.ask()), /booked by someone else/);
+  const run = await s.start(a, w.ask());
+  await settle();
+  assert.equal(s.get(a, run.id).state, "charging");
+  assert.equal(k.list(a).length, 0);
+});
+
+test("a charger nobody came for is free again after 15 minutes", async () => {
+  const w = world(), s: Sessions = new Sessions({ db: w.db, networks: () => [w.net], network: () => w.net, payments: w.pay, now: () => w.clock.t, bookings: () => k });
+  const k: Bookings = new Bookings(w.db, (n, x, c) => s.find(n, x, c), () => w.clock.t), start = new Date(Math.ceil(w.clock.t / 1_800_000 + 1) * 1_800_000).toISOString();
+  await k.book(w.device(), { network: "test", stationId: "T1", connectorId: "1", start });
+  w.clock.t = Date.parse(start) + 16 * 60_000;
+  assert.equal((await s.start(w.device(), w.ask())).state, "pending");
+});
+
+test("made-up stations from the pretend Google can be charged at", async () => {
+  const w = world(), saved = new SavedListSource("data"), mock = mockGoogle("data", saved, () => w.clock.t), net = new TestNetwork(w.db, 1, () => w.clock.t, mock.station);
+  const s = new Sessions({ db: w.db, networks: () => [net], network: () => net, payments: w.pay, now: () => w.clock.t });
+  let id = "", c = "";
+  for (let i = 430; i < 445 && !id; i++) { const st = mock.station(`demo_${i}_1961`), k = st?.connectors.find((x) => x.status === "free" && x.type === "CCS2"); if (st && k) { id = st.id; c = k.id; } }
+  const me = w.device(), run = await s.start(me, w.ask({ stationId: id, connectorId: c }));
+  await settle();
+  assert.equal((await s.station("test", id)).station.connectors.find((x) => x.id === c)!.status, "busy");
+  w.clock.t += 600_000;
+  await s.tick();
+  s.stop(me, run.id);
+  await settle();
+  const end = s.get(me, run.id);
+  assert.ok(end.state === "finished" && end.wh > 0 && /^Demo /.test(end.stationName));
 });

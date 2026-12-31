@@ -130,14 +130,46 @@ export function reportedRate(s: Station): number | null {
 /** A rough drive in and around a city. */
 export const driveMinutes = (km: number) => Math.max(2, Math.round((km / 28) * 60));
 
-/** The station that costs the driver least: drive time, plus time to charge 20 to 80%, plus the price. */
+/** A station known to have a free charger comes before one that does not say. The station that costs the driver least: drive time, plus time to charge 20 to 80%, plus the price. */
 export function bestMatch(list: Station[], v: Vehicle | null): Station | null {
   let best: { s: Station; score: number } | null = null;
   for (const s of list) {
     const plugs = s.connectors.filter((c) => (c.maxKw ?? 0) >= 25 && (v ? v.connectors.includes(c.type) : c.type === "CCS2") && c.free !== 0);
     if (s.kmAway === null || s.temporarilyClosed || !plugs.length) continue;
-    const kw = Math.min(Math.max(...plugs.map((c) => c.maxKw!)), v?.dcKw ?? 60), score = driveMinutes(s.kmAway) + ((v?.batteryKwh ?? 40) * 0.6 * 60) / kw + (reportedRate(s) ?? 22) * 1.5;
+    const kw = Math.min(Math.max(...plugs.map((c) => c.maxKw!)), v?.dcKw ?? 60), score = driveMinutes(s.kmAway) + ((v?.batteryKwh ?? 40) * 0.6 * 60) / kw + (reportedRate(s) ?? 22) * 1.5 + (s.connectors.some((c) => c.free) ? 0 : 15);
     if (!best || score < best.score) best = { s, score };
   }
   return best?.s ?? null;
+}
+
+/** Free chargers, only when the source gave a count. */
+export function freeOf(s: Station): { free: number; total: number } | null {
+  const known = s.connectors.filter((c) => c.free !== null);
+  return known.length ? { free: known.reduce((n, c) => n + c.free!, 0), total: known.reduce((n, c) => n + c.total, 0) } : null;
+}
+/** "DC 60-120 kW", or the AC power when there is no DC charger. */
+export function kwText(s: Station): string | null {
+  const kw = (l: Station["connectors"]) => [...new Set(l.flatMap((c) => (c.maxKw ? [Math.round(c.maxKw * 10) / 10] : [])))].sort((a, b) => a - b);
+  const dc = kw(s.connectors.filter((c) => isDc(c.type))), l = dc.length ? dc : kw(s.connectors.filter((c) => isAc(c.type))), all = l.length ? l : kw(s.connectors);
+  return all.length ? `${dc.length ? "DC " : l.length ? "AC " : ""}${all.length > 1 ? `${all[0]}-${all.at(-1)}` : all[0]} kW` : null;
+}
+/** The cheapest station of each network, cheapest first. Stations without a clear price are left out. */
+export function comparePrices(list: Station[]): { station: Station; rate: number }[] {
+  const best = new Map<string, { station: Station; rate: number }>();
+  for (const station of list) {
+    const rate = reportedRate(station), key = station.operator ?? station.name, old = best.get(key);
+    if (rate !== null && !station.temporarilyClosed && (!old || rate < old.rate || (rate === old.rate && (station.kmAway ?? 1e9) < (old.station.kmAway ?? 1e9)))) best.set(key, { station, rate });
+  }
+  return [...best.values()].sort((a, b) => a.rate - b.rate || (a.station.kmAway ?? 0) - (b.station.kmAway ?? 0));
+}
+/** Charges from this month or the last three months, by the phone's own calendar. */
+export function within(list: Session[], span: "all" | "month" | "three", now = new Date()): Session[] {
+  if (span === "all") return list;
+  const from = new Date(now.getFullYear(), now.getMonth() - (span === "three" ? 2 : 0), 1).getTime();
+  return list.filter((s) => Date.parse(s.createdAt) >= from);
+}
+/** Minutes until the paid amount is delivered, from how fast it has gone so far. null until that is known. */
+export function minutesLeft(s: Session, now = Date.now()): number | null {
+  const goal = (s.holdPaise * 100_000) / (s.paisePerKwh * (100 + s.gstPercent)), ran = s.startedAt ? now - Date.parse(s.startedAt) : 0;
+  return s.wh > 0 && ran > 3000 ? Math.max(0, ((goal - s.wh) / s.wh) * ran) / 60_000 : null;
 }

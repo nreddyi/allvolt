@@ -70,7 +70,7 @@ export function createApp({ sources, budget, platform, consoleDir, secure = fals
   });
 
   if (platform) {
-    const { sessions, drivers, support, db, store, staff, registry, publicUrl } = platform;
+    const { bookings, sessions, drivers, support, db, store, staff, registry, publicUrl } = platform;
     const often = perMinuteLimit(240), few = perMinuteLimit(sensitivePerMinute);
     const me = (req: Request) => drivers.caller(req.headers.authorization);
 
@@ -98,6 +98,17 @@ export function createApp({ sources, budget, platform, consoleDir, secure = fals
       const q = req.query;
       res.json(await sessions.quote(text(q.network, "network", 1), text(q.station, "station", 1), text(q.connector, "connector", 1), Number(q.holdPaise)));
     });
+    app.get("/api/charging/station", often, async (req, res) => { res.json(await sessions.station(text(req.query.network, "network", 1), text(req.query.station, "station", 1))); });
+    app.get("/api/bookings/slots", often, async (req, res) => {
+      const q = req.query;
+      res.json({ slots: await bookings.slots(text(q.network, "network", 1), text(q.station, "station", 1), text(q.connector, "connector", 1), text(q.day, "day")) });
+    });
+    app.get("/api/bookings", often, (req, res) => { res.json({ bookings: bookings.list(me(req).ownerId) }); });
+    app.post("/api/bookings", limit, async (req, res) => {
+      const b = req.body ?? {};
+      res.status(201).json(await bookings.book(me(req).ownerId, { network: text(b.network, "network", 1), stationId: text(b.stationId, "station", 1), connectorId: text(b.connectorId, "connector", 1), start: text(b.start, "start") }));
+    });
+    app.delete("/api/bookings/:id", often, (req, res) => { const id = me(req).ownerId; bookings.cancel(id, String(req.params.id)); res.json({ bookings: bookings.list(id) }); });
     app.get("/api/sessions", often, (req, res) => {
       const id = me(req).ownerId;
       res.json({ active: sessions.active(id), past: sessions.history(id) });

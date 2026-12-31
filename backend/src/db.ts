@@ -85,6 +85,13 @@ export function openDb(file: string): DatabaseSync {
       id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, session_id TEXT REFERENCES sessions(id), message TEXT NOT NULL, reply TEXT,
       status TEXT NOT NULL CHECK (status IN ('open','closed')), created_at INTEGER NOT NULL, closed_at INTEGER
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, network TEXT NOT NULL, network_name TEXT NOT NULL, station_id TEXT NOT NULL, station_name TEXT NOT NULL,
+      connector_id TEXT NOT NULL, connector_label TEXT NOT NULL, connector_type TEXT NOT NULL, kw REAL NOT NULL, paise_per_kwh INTEGER NOT NULL,
+      start_at INTEGER NOT NULL, state TEXT NOT NULL CHECK (state IN ('booked','used','cancelled')), created_at INTEGER NOT NULL
+    ) STRICT;
+    -- The database itself refuses two bookings for one slot.
+    CREATE UNIQUE INDEX IF NOT EXISTS one_per_slot ON bookings(network, station_id, connector_id, start_at) WHERE state = 'booked';
     CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, user_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT) STRICT;
 
     CREATE TABLE IF NOT EXISTS test_payments (

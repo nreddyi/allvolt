@@ -14,17 +14,34 @@ import { color } from "../src/theme";
 import type { SearchResult, Station, Vehicle } from "../src/types";
 import { Body, Button, Card, Facts, Loading, Problem, Screen, Segments } from "../src/ui";
 import { useLoad } from "../src/useLoad";
+import { MY_LOCATION, whereAmI } from "../src/whereAmI";
 
 export default function Trip() {
   const p = useLocalSearchParams<{ from: string; to: string; fromName?: string }>(), router = useRouter(), { vehicle, battery, setBattery } = useStore();
-  const [from, setFrom] = useState(p.fromName ?? p.from ?? ""), [to, setTo] = useState(p.to ?? ""), [tab, setTab] = useState<"all" | "stops">("all");
-  const { data, error, loading, reload } = useLoad(useCallback(() => api.between(p.from ?? "", p.to ?? ""), [p.from, p.to]));
-  const name = p.fromName ?? p.from, code = (t: string) => (p.fromName && t.trim() === p.fromName ? p.from : t.trim()), changed = code(from) !== p.from || code(to) !== p.to;
-  const go = () => { if (from.trim().length > 1 && to.trim().length > 1) router.setParams({ from: code(from), to: code(to), fromName: from.trim() === p.fromName ? p.fromName : undefined }); };
+  const [from, setFrom] = useState(p.fromName ?? p.from ?? "Hyderabad"), [to, setTo] = useState(p.to ?? ""), [tab, setTab] = useState<"all" | "stops">("all");
+  const [asked, setAsked] = useState(""), [finding, setFinding] = useState(false), ready = !!p.from && !!p.to;
+  const { data, error, loading, reload } = useLoad(useCallback(async () => (p.from && p.to ? api.between(p.from, p.to) : null), [p.from, p.to]));
+  const startHere = async () => {
+    setFinding(true); setAsked("");
+    const at = await whereAmI();
+    setFinding(false);
+    if (typeof at === "string") return setAsked(at);
+    setFrom(MY_LOCATION);
+    setHere(`${at.lat.toFixed(5)},${at.lng.toFixed(5)}`);
+  };
+  const [here, setHere] = useState(p.fromName ? p.from ?? "" : ""), name = p.fromName ?? p.from ?? "", code = (t: string) => (t.trim() === MY_LOCATION && here ? here : t.trim()), changed = code(from) !== p.from || code(to) !== p.to;
+  const go = () => {
+    if (from.trim().length < 2 || to.trim().length < 2) return setAsked("Enter where you start and where you are going.");
+    if (from.trim().toLowerCase() === to.trim().toLowerCase()) return setAsked("Choose two different places.");
+    setAsked("");
+    router.setParams({ from: code(from), to: code(to), fromName: from.trim() === MY_LOCATION ? MY_LOCATION : undefined });
+  };
   return (
     <Screen>
       <View style={{ borderWidth: 1, borderColor: color.line, borderRadius: 18 }}><Ends from={from} to={to} onFrom={setFrom} onTo={setTo} onGo={go} /></View>
-      {changed && <Button label="Search again" onPress={go} />}
+      <Button kind="second" icon="locate" label={finding ? "Finding you…" : "Start from my location"} disabled={finding} onPress={startHere} />
+      {!!asked && <Problem message={asked} />}
+      {(changed || !ready) && <Button label={ready ? "Search again" : "Find chargers on the way"} onPress={go} />}
       {vehicle ? <Card><Level label="Battery when you leave" value={battery} min={5} max={100} onChange={setBattery} /></Card>
         : <Card><Body>Add your car to see your battery on arrival and where to stop.</Body><Button kind="second" label="Add a vehicle" onPress={() => router.push("/vehicle")} /></Card>}
       {loading && <Loading label="Finding chargers on the way" />}
@@ -44,7 +61,7 @@ function Stops({ data, vehicle, battery, from, to }: { data: SearchResult; vehic
   const router = useRouter(), plan = planStops(data.stations, data.distanceKm ?? 0, vehicle, battery), open = (s: Station) => router.push({ pathname: "/station/[source]/[id]", params: { source: s.source, id: s.id } });
   const step = (key: string, on: boolean, body: React.ReactNode) => (
     <View key={key} style={{ flexDirection: "row", gap: 14 }}>
-      <View style={{ alignItems: "center", width: 18 }}><View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: on ? color.green : color.muted, borderWidth: on ? 3 : 0, borderColor: color.ink }} /><View style={{ flex: 1, width: 4, backgroundColor: color.line }} /></View>
+      <View style={{ alignItems: "center", width: 18 }}><View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: on ? color.green : color.muted, borderWidth: on ? 3 : 0, borderColor: color.greenDark }} /><View style={{ flex: 1, width: 4, backgroundColor: color.line }} /></View>
       <View style={{ flex: 1, paddingBottom: 18 }}>{body}</View>
     </View>
   );
@@ -53,7 +70,7 @@ function Stops({ data, vehicle, battery, from, to }: { data: SearchResult; vehic
   return (
     <>
       {data.pretend && <PretendMaps />}
-      {data.ends && <StationMap stations={plan.stops.map((s) => s.station)} stops={plan.stops.map((s) => s.station)} ends={data.ends} height={260} onPress={open} />}
+      {data.ends && <StationMap pretend={data.pretend} stations={plan.stops.map((s) => s.station)} stops={plan.stops.map((s) => s.station)} ends={data.ends} height={260} onPress={open} />}
       <Facts items={[[String(plan.stops.length), plan.stops.length === 1 ? "stop" : "stops"], [minutes === null ? "–" : duration(minutes), minutes === null ? "add battery size to see time" : "charging"], [`${plan.arrive}%`, "on arrival"]]} />
       <View>
         {step("start", false, <Body>Leave {from} with {battery}%</Body>)}

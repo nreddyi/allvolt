@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { together } from "../db.ts";
 import { AppError } from "../types.ts";
+import type { Bookings } from "./bookings.ts";
 import { bill, GST_PERCENT, whFor } from "./money.ts";
 import type { ChargingNetwork, Payments, Reading, SessionState } from "./types.ts";
 
@@ -24,6 +25,8 @@ export interface Options {
   networks(): ChargingNetwork[];
   /** Any network, including one switched off while a charge is still running on it. */
   network(id: string): ChargingNetwork | undefined;
+  /** Keeps booked chargers for the driver who booked them. */
+  bookings?: () => Pick<Bookings, "check" | "used">;
   now?: () => number;
   /** How long to wait for a network to answer, and how long to keep asking when it does not. */
   replyMs?: number; giveUpMs?: number;
@@ -53,6 +56,7 @@ export class Sessions {
     if (network.test !== this.o.payments.test) throw new AppError(503, "no_payments", "Paying for this network is not set up yet, so it cannot be used.");
     if (!network.test && !signedIn) throw new AppError(401, "sign_in", "Sign in with your phone number to charge here.");
     if (connector.status !== "free") throw new AppError(409, "connector_busy", "This charger is not free any more. Nothing was held. Choose another one.");
+    this.o.bookings?.().check(ownerId, network.id, station.id, connector.id);
 
     const id = randomUUID();
     try {
@@ -69,6 +73,7 @@ export class Sessions {
       throw new AppError(409, "connector_busy", "Someone else just started on this charger. Nothing was held.");
     }
     this.log(id, "pending", "Start requested");
+    this.o.bookings?.().used(ownerId, network.id, station.id, connector.id);
     void this.guard(id, () => this.begin(id, network));
     return view(this.row(id));
   }
@@ -204,7 +209,17 @@ export class Sessions {
     this.move(id, "failed", reason, { failure: reason, ended_at: this.now(), total_paise: 0 });
   }
 
-  private async find(networkId: string, stationId: string, connectorId: string) {
+  /** One station with its chargers as they are now. */
+  async station(networkId: string, stationId: string) {
+    const network = this.o.networks().find((n) => n.id === networkId);
+    const station = network && (await this.reply(network.station(stationId)).catch(() => {
+      throw new AppError(502, "network_down", "The charging network did not answer. Try again in a moment.");
+    }));
+    if (!network || !station) throw new AppError(404, "no_station", "This station is not available right now.");
+    return { network: { id: network.id, name: network.name, test: network.test, pretend: network.id === "test" }, station };
+  }
+
+  async find(networkId: string, stationId: string, connectorId: string) {
     const network = this.o.networks().find((n) => n.id === networkId);
     const station = network && (await this.reply(network.station(stationId)).catch(() => {
       throw new AppError(502, "network_down", "The charging network did not answer. Try again in a moment.");

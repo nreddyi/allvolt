@@ -7,6 +7,6 @@ export const Level = ({ label, value, min, max, step = 1, onChange }: { label: s
   <View>
     <Row a={label} b={`${value}%`} />
     <Slider accessibilityLabel={label} value={value} minimumValue={min} maximumValue={max} step={step} onValueChange={onChange}
-      minimumTrackTintColor={color.ink} maximumTrackTintColor={color.line} thumbTintColor={color.ink} style={{ height: 44, width: "100%" }} />
+      minimumTrackTintColor={color.green} maximumTrackTintColor={color.line} thumbTintColor={color.green} style={{ height: 44, width: "100%" }} />
   </View>
 );
